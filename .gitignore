@@ -17,6 +17,11 @@
 /fonts/go*.tar.gz
 /fonts/ttffs.tar.gz
 
+# --- fetched, not vendored: orchat source from saxeum/gofun ---
+# plan9iso does not vendor orchat; tools9/fetch-gofun.sh fetches the revision
+# pinned in GOFUN_REV and drops it here so :8099 can serve it to the guest.
+/fonts/orchat.go
+
 # --- scratch / local logs ---
 /serial.log
 /tools9/*.log

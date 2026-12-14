@@ -11,7 +11,7 @@ This repo is three loosely-coupled pieces, each with its own README:
 |---|---|
 | **(root)** | `Makefile` — download the 9front ISO, build a serial installer, create the disk, install, run |
 | **`tools9/`** | the host⇄guest development channel: `rev9` command channel, 9P file mount, serial bridge, A/B harness → [`tools9/README.md`](tools9/README.md) |
-| **`fonts/`** | Nerd Fonts served to 9front's `truetypefs`/`ttffs`, plus the orchat OpenRouter client → [`fonts/README.md`](fonts/README.md) |
+| **`fonts/`** | Nerd Fonts served to 9front's `truetypefs`/`ttffs` → [`fonts/README.md`](fonts/README.md) |
 
 ## Quick start
 
@@ -56,6 +56,17 @@ which trips an `assert` in 9front's `libttf` and takes `truetypefs` down.
 `fonts/fix-oncurve-font.py` repairs the fonts; `fonts/ttfs/` is an alternative
 antialiased server built on `stb_truetype`.  See
 [`fonts/README.md`](fonts/README.md).
+
+## orchat (the coding agent)
+
+`orchat` — the Plan 9/9front coding agent, with its `run_rc` and `edit` tools —
+lives in its own repo, [`saxeum/gofun`](https://github.com/saxeum/gofun)
+(`orchat.go`).  plan9iso does **not** vendor it.  `GOFUN_REV` pins the exact
+revision this repo builds and tests against, and `make gofun` (in `tools9/`,
+also run by `bootstrap`) fetches that revision's `orchat.go` into `fonts/` so
+`:8099` can serve it to the guest.  Bump `GOFUN_REV` to move to a new verified
+revision, and record the same sha as `gofun: saxeum/gofun@<sha>` in the PR body
+(see issue #4).
 
 ## Requirements
 
