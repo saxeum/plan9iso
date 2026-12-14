@@ -1,0 +1,23 @@
+# --- VM media and disk images (large, regenerable via `make`) ---
+/vm/
+/iso/
+/mnt/
+
+# --- fetched/built guest binaries ---
+/tools9/rev9
+/tools9/rev9host
+/tools9/rev9ctl
+/tools9/send9
+/tools9/serial9
+/tools9/serial9d
+/tools9/n9p
+
+# --- fetched build inputs (large; see fonts/README.md, fonts/install-go.rc) ---
+/fonts/*.ttf
+/fonts/go*.tar.gz
+/fonts/ttffs.tar.gz
+
+# --- scratch / local logs ---
+/serial.log
+/tools9/*.log
+*.bak

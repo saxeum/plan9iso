@@ -1,0 +1,58 @@
+#!/bin/rc
+# Build ttffs (antialiased TrueType fs, stb_truetype) in the 9front guest
+# and serve AA fonts at /n/ttf.  Run in the guest:
+#     hget http://10.0.2.2:8099/build-ttffs.rc | rc
+
+HOST=10.0.2.2:8099
+src=/tmp/ttffs
+
+mkdir -p /lib/font/ttf $src
+
+for(f in MonofurNerdFontMono-Regular IosevkaNerdFontMono-Regular FiraCodeNerdFontMono-Regular CaskaydiaCoveNerdFontMono-Regular){
+	if(! test -s /lib/font/ttf/$f.ttf)
+		hget http://$HOST/$f.ttf > /lib/font/ttf/$f.ttf
+}
+
+if(! test -f $src/ttffs.c){
+	cd /tmp
+	hget http://$HOST/ttffs.tar.gz > /tmp/ttffs.tar.gz
+	tar xzf /tmp/ttffs.tar.gz
+}
+
+if(! test -f $src/ttffs.c){
+	echo 'source missing, aborting'; exit bad
+}
+
+cd $src
+echo building...
+mk
+
+if(test -f $src/6.out)
+	mv $src/6.out $src/ttffs
+
+# Install onto PATH in the idiomatic user location.  The login profile does
+# "bind -a $home/bin/$cputype /bin", so this becomes /bin/ttfs.
+mkdir -p $home/bin/$cputype
+cp $src/ttffs $home/bin/$cputype/ttfs
+
+echo
+echo 'Built and installed:'
+ls -l $src/ttffs $home/bin/$cputype/ttfs
+
+# Replace truetypefs (1-bit, no AA) with ttffs (k8 grayscale).
+# A crashed truetypefs can leave a stale /srv/truetypefs, so force a clean
+# restart rather than trusting "test -e /srv/truetypefs".
+unmount /n/ttf >[2]/dev/null
+slay truetypefs >[2]/dev/null
+rm -f /srv/truetypefs
+ttfs &
+sleep 1
+
+if(! test -e /n/ttf){
+	echo 'ttffs did not mount /n/ttf'; exit bad
+}
+
+echo
+echo 'Serving antialiased (k8) fonts at /n/ttf from '$src/ttffs
+echo 'Try:  font=/n/ttf/MonofurNerdFontMono-Regular-fixed.ttf.20/font sam hello.c'
+echo

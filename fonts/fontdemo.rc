@@ -1,0 +1,8 @@
+#!/bin/rc
+# Preview a font at several sizes in acme (run in the 9front guest).
+#   hget http://10.0.2.2:8099/fontdemo.rc | rc
+for(sz in 18 20 22 24 28 30){
+	echo font=/n/ttf/IosevkaNerdFontMono-Regular.ttf.$sz/font
+	echo font=/n/ttf/FiraCodeNerdFontMono-Regular.ttf.$sz/font
+	echo font=/n/ttf/CaskaydiaCoveNerdFontMono-Regular.ttf.$sz/font
+}

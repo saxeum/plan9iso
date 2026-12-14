@@ -1,0 +1,43 @@
+#!/bin/rc
+# Set up TrueType Nerd fonts for 9front, served from the host over HTTP.
+# Run this INSIDE the 9front guest:   hget http://10.0.2.2:8099/setup-fonts.rc | rc
+#
+# NOTE: these fonts are the *-fixed* builds.  The stock Nerd Font releases
+# start some contours on an off-curve point, which makes 9front's libttf
+# assert (sys/src/libttf/scan.c:371: assert((p.flags & 1) != 0)) and
+# truetypefs suicide while rasterizing.  fix-oncurve-font.py on the host
+# rotates each contour to start on-curve; see fonts/README.md.
+
+HOST=10.0.2.2:8099
+mkdir -p /lib/font/ttf
+
+for(f in MonofurNerdFontMono-Regular IosevkaNerdFontMono-Regular FiraCodeNerdFontMono-Regular CaskaydiaCoveNerdFontMono-Regular){
+	if(! test -s /lib/font/ttf/$f-fixed.ttf){
+		echo fetching $f-fixed
+		hget http://$HOST/$f-fixed.ttf > /lib/font/ttf/$f-fixed.ttf
+	}
+	if(! test -s /lib/font/ttf/$f-fixed.ttf)
+		echo '  FAILED' $f-fixed
+}
+
+echo
+echo 'Fonts in /lib/font/ttf:'
+ls -l /lib/font/ttf
+
+# truetypefs serves generated fonts at /n/ttf/<file>.<size>/font
+# Always restart it: a crashed instance leaves a stale /srv/truetypefs
+# behind, so a plain "test -e /srv/truetypefs" guard would skip the restart
+# and leave /n/ttf as a dead mount (openfont: i/o on hungup channel).
+unmount /n/ttf >[2]/dev/null
+slay truetypefs >[2]/dev/null
+rm -f /srv/truetypefs
+truetypefs
+sleep 1
+
+echo
+echo 'Generated font dirs available at /n/ttf:'
+echo '	(with a TTF, the name includes .ttf:  <file>.<size>/font)'
+ls /n/ttf
+
+echo
+echo 'Try:  font=/n/ttf/MonofurNerdFontMono-Regular-fixed.ttf.16/font sam hello.c'

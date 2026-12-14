@@ -1,0 +1,39 @@
+#!/bin/rc
+# Install Go on 9front (plan9-amd64) from the official prebuilt toolchain.
+# Run in the guest:   hget http://10.0.2.2:8099/install-go.rc | rc
+
+HOST=10.0.2.2:8099
+VER=1.27.5
+tgz=go$VER.plan9-amd64.tar.gz
+
+cd /tmp
+if(! test -s /$tgz && ! test -d /tmp/go){
+	echo fetching $tgz '(69MB)...'
+	hget http://$HOST/$tgz > /tmp/$tgz
+}
+ls -l /tmp/$tgz
+
+if(! test -d /tmp/go){
+	echo extracting...
+	cd /tmp
+	tar xzf /tmp/$tgz
+}
+
+if(! test -x /tmp/go/bin/go){
+	echo 'go binary missing'; exit bad
+}
+
+# Go needs its GOROOT and root here (Plan 9 has no /usr/local)
+if(! test -d /root/go)
+	cp -r /tmp/go /root/go
+
+echo
+echo 'Go installed at /root/go. Add to your path and test:'
+echo '	bind -a /root/go/bin /bin'
+echo '	export GOROOT=/root/go'
+echo '	go version'
+echo
+
+bind -a /root/go/bin /bin
+export GOROOT=/root/go
+go version

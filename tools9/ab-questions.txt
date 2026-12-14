@@ -1,0 +1,4 @@
+# One 9front question per line; '#' comments and blank lines are skipped.
+9front rc(1): how do I redirect stdout and stderr to the same file? Give the exact syntax and explain why order matters.
+On 9front, how do I find a running process by name? Give exact commands and any gotchas.
+On 9front, I need to read a network service by name. What is the dial string syntax and where are services defined?

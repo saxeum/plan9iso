@@ -1,0 +1,67 @@
+#!/bin/rc
+# Persistently set up antialiased Nerd fonts for every future rc session.
+#
+# Run once in the guest (as glenda):  hget http://10.0.2.2:8099/profile-font-setup.rc | rc
+#
+# Why: rio gives each window an RFNAMEG *copy of rio's own name space*
+# (fork(2)), and runs windows with "rc -i", which does NOT re-read
+# $home/lib/profile.  So the font server must be running and mounted in
+# rio's name space BEFORE rio starts; then every window it forks already
+# has /n/ttf.  The block below splices that in ahead of "rio -i riostart".
+
+HOST=10.0.2.2:8099
+FONT=/n/ttf/MonofurNerdFontMono-Regular-fixed.ttf.20/font
+prof=$home/lib/profile
+block=/tmp/nerdfont.block
+sedprog=/tmp/nerdfont.sed
+
+# 1) Make sure ttfs (stb_truetype, k8 grayscale) is built and on PATH.
+if(! test -x $home/bin/$cputype/ttfs){
+	echo 'ttfs missing; building it first'
+	hget http://$HOST/build-ttffs.rc | rc
+}
+
+# 2) Write the block to insert (here-doc: no sed/awk quoting pitfalls).
+cat > $block <<BLOCK
+	# >>> nerd-font >>>
+	# Start ttfs (antialiased k8) and mount /n/ttf before rio, so
+	# rio name space, and every window it forks, already has the font.
+	unmount /n/ttf >[2]/dev/null
+	slay ttfs truetypefs >[2]/dev/null
+	rm -f /srv/ttfs /srv/truetypefs
+	ttfs &
+	sleep 1
+	if(test -e /n/ttf)
+		font=$FONT
+	# <<< nerd-font <<<
+BLOCK
+
+# 3) Two single-line sed commands: delete any previous block, then read the
+#    fresh one in after the "fn term%" line (still before rio).  Re-running
+#    is a no-op.  Using 'r file' avoids multi-line 'i\' quoting entirely.
+{
+	echo '/nerd-font >>>/,/<<< nerd-font/d'
+	echo '/fn term%/r '$block
+} > $sedprog
+
+sed -f $sedprog $prof > $prof.new
+
+if(cmp -s $prof $prof.new){
+	rm -f $prof.new
+	echo 'profile already up to date'
+}
+if not {
+	cp $prof $prof.orig
+	mv $prof.new $prof
+	echo 'updated' $prof '(backup: '$prof.orig')'
+}
+
+echo
+echo 'Block now sitting before rio in' $prof ':'
+sed -n '/# >>> nerd-font >>>/,/# <<< nerd-font <<</p' $prof
+
+echo
+echo 'New logins pick this up; restart rio to apply it now.  Or, this session:'
+echo '	ttfs &'
+echo '	mount /srv/ttfs /n/ttf'
+echo '	font='^$FONT^' sam hello.c'

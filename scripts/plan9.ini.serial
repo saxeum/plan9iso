@@ -1,0 +1,9 @@
+# 9front CD boot config — serial console variant.
+# console=0 routes the console (loader, kernel, installer) to COM1,
+# so QEMU's -serial can drive the install as text.
+console=0 b115200
+cdboot=yes
+mouseport=ps2
+monitor=vesa
+vgasize=1280x1024x32
+bootfile=/amd64/9pc64
