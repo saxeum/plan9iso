@@ -1,0 +1,8 @@
+# The gofun repo revision that plan9iso builds, serves and tests against.
+#
+# orchat (the Plan 9 coding agent) lives in saxeum/gofun.  plan9iso does NOT
+# vendor its source; it fetches the pinned revision and serves it to the guest
+# on :8099 (see tools9/fetch-gofun.sh).  Bump this when you move to a new
+# verified revision, and record the same sha as `gofun: saxeum/gofun@<sha>` in
+# the PR body (see issue #4).
+saxeum/gofun d5c4aea4269b26120d9d543385c92665f0c5e276

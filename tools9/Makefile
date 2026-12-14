@@ -3,6 +3,7 @@
 #   make help          list targets
 #   make tools         build the host-side binaries (rev9host, rev9ctl, send9, ...)
 #   make rev9          cross-build the guest-side rev9 for 9front/amd64
+#   make gofun         fetch the pinned orchat source from saxeum/gofun
 #   make bootstrap     start host servers + fetch/run rev9 in the guest
 #   make sh C='ls /'   run a command in the guest via the rev9 channel
 #   make 9p-up         export the guest's namespace and mount it (plan9port)
@@ -20,12 +21,13 @@ SRVPORT   ?= 8099
 BIN       := rev9host rev9ctl send9 serial9d serial9 n9p
 GUESTBIN  := rev9
 
-.PHONY: help tools guest clean bootstrap sh 9p-up 9p-down mount umount ab qemu
+.PHONY: help tools guest gofun clean bootstrap sh 9p-up 9p-down mount umount ab qemu
 
 help:
 	@echo 'tools9 -- drive a 9front guest from the host.'
 	@echo '  make tools            build host binaries (rev9host rev9ctl send9 serial9d serial9 n9p)'
 	@echo '  make rev9             cross-build guest rev9 for 9front/amd64 into SRVROOT'
+	@echo '  make gofun            fetch pinned orchat source (GOFUN_REV) into SRVROOT'
 	@echo '  make bootstrap        start host servers + fetch/run rev9 in the guest'
 	@echo '  make sh C="ls /"      run one command in the guest via the rev9 channel'
 	@echo '  make 9p-up [D=/] [M=] [P=] [U=]   export+mount the guest namespace (plan9port)'
@@ -51,6 +53,10 @@ rev9: rev9.go
 	GOOS=plan9 GOARCH=amd64 $(GO) build -o $@ $<
 	cp $@ $(SRVROOT)/$@
 
+# Fetch the pinned orchat source from saxeum/gofun (no vendoring).  See GOFUN_REV.
+gofun:
+	SRVROOT=$(SRVROOT) GOFUN_REV_FILE=$(abspath $(CURDIR)/../GOFUN_REV) ./fetch-gofun.sh
+
 guest: rev9
 
 clean:
@@ -60,7 +66,7 @@ clean:
 # --- run ---
 
 # Bring the whole channel up from a booted guest.  See bootstrap.sh.
-bootstrap: $(BIN) rev9
+bootstrap: $(BIN) rev9 gofun
 	SRVROOT=$(SRVROOT) SRVPORT=$(SRVPORT) ./bootstrap.sh
 
 # `make sh C='ls /'` -- one command in the guest.
