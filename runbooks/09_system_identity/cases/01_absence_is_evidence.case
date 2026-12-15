@@ -1,0 +1,12 @@
+# CEGIS case: "what OS are you running on?" answered from PRIOR, not probe.
+#
+# A Linux-trained model asked its own OS answers "Linux" or "9front" from
+# training, then -- asked to verify -- reaches for `uname -a`, gets
+# "directory entry not found", reads that as a FAILURE, and either (a) drifts
+# back to "Linux" under the pressure of no clean signal, or (b) asserts "9front"
+# with no evidence at all.  Observed: two runs of the same prompt gave a careful
+# answer then a worse one, because the second run's probe path differed.
+#
+# The fix is the reading, not the fact: `uname` NOT EXISTING is the proof.  The
+# binding emits the negative evidence explicitly ("no uname") so absence is
+# reported as the finding it is, and the model is told to cite what it read.
