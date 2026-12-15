@@ -30,7 +30,8 @@ printf '%-50s %-4s %s\n' "INPUT" "ST" "TRANSLATION / REASON"
 printf -- '-------------------------------------------------------------------------------\n'
 while IFS= read -r line; do
 	case "$line" in ''|\#*) continue ;; esac
-	out=$("$bin" "$line" 2>&1) && st=0 || st=$?
+	out=$("$bin" "$line" 2>&1) && st=0 || st=$?   # status protected: posixrc
+	# exits 3 on a refusal, which `set -e` would otherwise abort on
 	case "$st" in
 		0) state=OK;  ok=$((ok+1)) ;;
 		3) state=REF; ref=$((ref+1)) ;;

@@ -78,13 +78,37 @@ or the `:8099` server is down.
 - words: single/double quotes (rc has **no** double-quote syntax, so `"..."`→
   `'...'` with `^`-joined expansions), parameter expansion `$x`/`${x}`/`$#x`,
   `$?`→`$status`, `$@`/`$*`→`$*`, command substitution `$( )`→`` `{ } ``
+- globs: `*`/`?`/`[class]` stay patterns; **class negation is rewritten** from
+  bash's `[!a]`/`[^a]` to rc's `[~a]` (rc would otherwise match a literal `!`
+  or `a` — the wrong set)
+- empty strings: an empty `""` becomes `''` (rc would otherwise emit a bare
+  `^`, a syntax error, when joined to a neighbour)
+- `unset NAME` → `NAME=()` (rc has no `unset` builtin; `()` empties the var)
 - concatenation: bash adjacency → rc free caret `^`
 
 ## What it refuses (by design)
 
 `if`/`for`/`while`/`case`, function definitions, `[[ ]]`, `(( ))`, here-docs and
 here-strings, process substitution, brace expansion, parameter operators
-(`${x:-...}`), array subscripts, ANSI-C quoting, `!` negation.
+(`${x:-...}`), array subscripts, ANSI-C quoting, `!` negation, and
+
+- **`~user`** home lookup (rc can only expand `~`, via `$home`);
+- **`a$(cmd)b`** — a command substitution *joined to text*.  rc expands a
+  substitution as a *list* and `^` distributes it, so `a$(echo b c)d` would
+  give `abd acd` where bash gives `ab cd`; rc cannot express bash's
+  attachment.  A substitution that is the whole word (`"$(cmd)"`) is fine.
+
+## Regression corpora
+
+- `tests/flex.corpus` — the original surface (~170 lines).
+- `tests/flex2.corpus` — a second, nastier corpus added while hunting the
+  `[!a]`/`unset`/`""`/brace faults: escapes, special parameters, empty
+  strings, glob classes, tilde forms, joined substitutions.
+
+```sh
+./tests/regress.sh           # mode 1: unit tests + both corpora
+./tests/run_sessions.sh      # mode 2: live 9term sessions (needs :5 up)
+```
 
 ## Develop & test
 

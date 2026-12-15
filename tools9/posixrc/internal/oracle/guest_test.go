@@ -47,7 +47,7 @@ func TestGuestDifferential(t *testing.T) {
 		{"stderr_merge", nil, `echo OUT; echo ERR >&2`},
 		{"pipe", map[string]string{"f": "pear\napple"}, `cat f | sort`},
 		{"andor", nil, `ls /no/such/path 2> /dev/null; echo recovered`},
-		{"cmdsubst", nil, `echo "date is $(echo fixed)"`},
+		{"cmdsubst", nil, `echo "$(echo fixed)"`},
 		{"var_concat", nil, `x=abc; echo ${x}.def`},
 		{"dblquote", nil, `echo "hello world"`},
 		{"fd_dup", nil, `echo ERR >&2 2> err.txt; cat err.txt`},

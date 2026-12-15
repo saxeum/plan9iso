@@ -32,7 +32,9 @@ printf '%-46s %-8s %s\n' "INPUT" "STATE" "DIVERGENCE"
 printf -- '-------------------------------------------------------------------------------\n'
 while IFS= read -r line; do
 	case "$line" in ''|\#*) continue ;; esac
-	trans=$("$bin" "$line" 2>&1); tst=$?
+	# NB: `$(...)` under `set -e` aborts when the command exits non-zero, and
+	# posixrc exits 3 on a refusal -- so run it with the status protected.
+	trans=$("$bin" "$line" 2>&1) && tst=0 || tst=$?
 	if [ "$tst" = 3 ]; then refused=$((refused+1)); printf '%-46s %-8s %s\n' "$line" "REF" "$trans"; continue; fi
 	if [ "$tst" != 0 ]; then error=$((error+1)); printf '%-46s %-8s %s\n' "$line" "ERR" "$trans"; continue; fi
 	# bash behaviour

@@ -48,11 +48,11 @@ func TestDifferential(t *testing.T) {
 		{"both_to_file", nil, `echo OUT; echo ERR >&2`},
 		{"pipe", map[string]string{"f": "pear\napple\n"}, `cat f | sort`},
 		{"andor", nil, `false || echo recovered`},
-		{"cmdsubst", nil, `echo "date is $(echo fixed)"`},
+		{"cmdsubst", nil, `echo "$(echo fixed)"`},
 		{"var_concat", nil, `x=abc; echo ${x}.def`},
 		{"exit_status_fail", nil, `ls /no/such/path 2> /dev/null; echo done`},
 		{"dblquote", nil, `echo "hello world"`},
-		{"dblquote_expand", nil, `echo "date is $(echo fixed)"`},
+		{"dblquote_expand", nil, `echo "$(echo fixed)"`},
 	}
 
 	for _, c := range cases {

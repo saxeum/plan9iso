@@ -51,6 +51,9 @@ func TestRefusals(t *testing.T) {
 		"echo ${x:-default}",
 		"echo ${arr[0]}",
 		"local x=1",
+		"echo {1..3}",
+		"echo ~user",
+		`echo "a$(date) b"`,
 	}
 	for _, in := range refused {
 		_, err := Translate(in)

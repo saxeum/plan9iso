@@ -140,6 +140,32 @@ func (e *emitter) cmd(b *strings.Builder, c syntax.Command) error {
 
 // call emits a simple command: assignments, then args, then redirects.
 func (e *emitter) call(b *strings.Builder, c *syntax.CallExpr) error {
+	// rc has no `unset` builtin; the idiom is `NAME=()`, which empties the
+	// variable (and, if it was exported, removes it from the environment).
+	// Only rewrite when *every* operand is a bare name -- else leave it and
+	// let the downstream `unset: not found` surface.
+	if len(c.Assigns) == 0 && len(c.Args) >= 2 && bareWord(c.Args[0]) == "unset" {
+		names := make([]string, 0, len(c.Args)-1)
+		ok := true
+		for _, w := range c.Args[1:] {
+			n := bareWord(w)
+			if n == "" {
+				ok = false
+				break
+			}
+			names = append(names, n)
+		}
+		if ok {
+			for i, n := range names {
+				if i > 0 {
+					b.WriteByte(' ')
+				}
+				b.WriteString(n)
+				b.WriteString("=()")
+			}
+			return nil
+		}
+	}
 	// Assignments: `VAR=val cmd` -> rc `VAR=val cmd` (bare `=` is rc's assign).
 	for i, a := range c.Assigns {
 		if i > 0 {
@@ -390,6 +416,14 @@ func (e *emitter) dblQuoted(b *strings.Builder, q *syntax.DblQuoted) error {
 	if haveCur {
 		segs = append(segs, seg{lit: cur.String(), isLit: true})
 	}
+	// An empty "" (DblQuoted with no parts) contributes no segment, and the
+	// enclosing word joins the remaining parts with ^ -- so `echo ""a""`
+	// would emit `^a^`, a syntax error.  Emit two quotes for the empty
+	// string so the join is well formed and the value is unchanged.
+	if len(segs) == 0 {
+		b.WriteString("''")
+		return nil
+	}
 	for i, sg := range segs {
 		if i > 0 {
 			b.WriteByte('^')
@@ -417,12 +451,18 @@ func (e *emitter) part(b *strings.Builder, p syntax.WordPart) error {
 func (e *emitter) partC(b *strings.Builder, p syntax.WordPart, concat bool) error {
 	switch x := p.(type) {
 	case *syntax.Lit:
+		if hasBraceExpansion(x.Value) {
+			return &Refusal{Reason: "brace expansion `{a,b}`/`{1..3}` is not supported", At: "{...}"}
+		}
 		// an *unquoted* bash literal: interpret POSIX backslash escapes and
 		// keep globs active (a bare * ? [ stays a pattern in rc too).
 		if home, ok := tildeHome(x.Value); ok {
 			// bash expands a leading ~/ (rc has no tilde): use rc's $home.
 			fmt.Fprintf(b, "$home%s", home)
 			return nil
+		}
+		if tildeUser(x.Value) {
+			return &Refusal{Reason: "`~user` home lookup is not supported", At: "~user"}
 		}
 		emitUnquoted(b, x.Value, false)
 	case *syntax.SglQuoted:
@@ -443,7 +483,8 @@ func (e *emitter) partC(b *strings.Builder, p syntax.WordPart, concat bool) erro
 	case *syntax.ParamExp:
 		return e.paramC(b, x, concat)
 	case *syntax.CmdSubst:
-		return e.cmdSubst(b, x)
+		//
+		return e.cmdSubst(b, x, concat)
 	case *syntax.ArithmExp:
 		return &Refusal{Reason: "`$(( ))` arithmetic expansion is not supported", At: "$(( ))"}
 	case *syntax.ProcSubst:
@@ -519,6 +560,9 @@ func (e *emitter) paramC(b *strings.Builder, p *syntax.ParamExp, concat bool) er
 // tildeHome recognises bash's leading-tilde expansion in an unquoted literal
 // (`~`, `~/x`) and returns the remainder after `~` (so rc can use `$home`).
 // A bare `~name` is a user lookup, which rc cannot do; it is left alone.
+// tildeHome recognises bash's leading-tilde expansion in an unquoted literal
+// (`~`, `~/x`) and returns the remainder after `~` (so rc can use `$home`).
+// A bare `~name` is a user lookup, which rc cannot do; the caller refuses it.
 func tildeHome(s string) (string, bool) {
 	if s == "~" {
 		return "", true
@@ -529,8 +573,17 @@ func tildeHome(s string) (string, bool) {
 	return "", false
 }
 
+// tildeUser reports whether an unquoted literal is a bash `~name` user lookup
+// (a leading ~ not followed by /), which rc has no way to expand.
+func tildeUser(s string) bool {
+	return len(s) > 1 && s[0] == '~' && s[1] != '/'
+}
+
 // cmdSubst maps `$(cmd)` to rc's backquote “ `{cmd} “.
-func (e *emitter) cmdSubst(b *strings.Builder, c *syntax.CmdSubst) error {
+func (e *emitter) cmdSubst(b *strings.Builder, c *syntax.CmdSubst, concat bool) error {
+	if concat {
+		return &Refusal{Reason: "a command substitution joined to text (`a$(cmd)b`) is not supported: rc expands it as a list, bash as one string", At: "$()"}
+	}
 	if len(c.Stmts) == 0 {
 		return &Refusal{Reason: "empty command substitution", At: "$()"}
 	}
@@ -551,3 +604,44 @@ func (e *emitter) cmdSubst(b *strings.Builder, c *syntax.CmdSubst) error {
 }
 
 var _ = io.Discard
+
+// bareWord returns the literal text of a word that is a single unquoted Lit
+// with no escapes (e.g. a command name or a variable name), or "" otherwise.
+func bareWord(w *syntax.Word) string {
+	if len(w.Parts) != 1 {
+		return ""
+	}
+	lit, ok := w.Parts[0].(*syntax.Lit)
+	if !ok || lit.Value == "" {
+		return ""
+	}
+	if strings.ContainsAny(lit.Value, "\\'\"$`") {
+		return ""
+	}
+	return lit.Value
+}
+
+// hasBraceExpansion reports whether an unquoted literal contains a bash brace
+// expansion -- `{a,b}` or `{1..3}`.  bash expands these to a list; rc has no
+// such syntax and would take the braces literally, so the translator refuses
+// rather than emit a silently-wrong command.  A `{` with no matching `}` (or
+// one whose body has neither a comma nor `..`) is not an expansion, and rc
+// quotes a stray brace anyway.
+func hasBraceExpansion(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] != '{' {
+			continue
+		}
+		for j := i + 1; j < len(s); j++ {
+			if s[j] == '}' {
+				body := s[i+1 : j]
+				if strings.ContainsAny(body, ",") || strings.Contains(body, "..") {
+					return true
+				}
+				i = j
+				break
+			}
+		}
+	}
+	return false
+}

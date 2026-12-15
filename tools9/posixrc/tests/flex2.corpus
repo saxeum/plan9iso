@@ -1,0 +1,80 @@
+echo 'a' 'b' 'c'
+echo "a'b"
+echo 'a"b'
+echo \$x
+echo \`date\`
+echo "a\\b"
+echo a\\b
+echo -e 'a\tb'
+echo "$(echo nested $(echo deep))"
+echo $x$y$z
+echo ${x}${y}
+echo a$@b
+echo "${x:-def}"
+echo "$0"
+echo ${1}
+echo ${@}
+echo $*
+echo $#
+echo a;b
+echo a && echo b
+echo a || echo b
+true && echo yes
+false && echo no
+true || echo no
+false || echo yes
+echo x | cat | cat
+echo one two | tee /dev/null
+cat < in.txt
+cat in.txt
+echo hi > out.txt
+echo hi >> out.txt
+echo a\tb
+printf 'a\tb\n'
+echo *[.go]
+echo ?.go
+echo [!a]*
+echo [abc]*.go
+echo a{b,c}d
+echo ~root
+echo ~/
+echo .
+echo ..
+echo a[bc]d
+echo "x * y"
+echo 'x * y'
+echo \*star
+echo "\$notvar"
+echo """"
+echo ''''
+echo $'a\tb'
+echo a=b=c
+A=1 B=2 echo ok
+A=1; echo $A
+unset A
+echo ${A:-fallback}
+echo ${#A}
+echo ${A%x}
+echo ${A#x}
+echo "$A$B"
+echo pre$Apost
+echo pre${A}post
+printf '%s-%s\n' a b
+echo one;echo two;echo three
+echo a &
+true; false; echo $?
+echo $(true)$(false)
+echo "`echo`"
+echo x$(echo y)z$(echo w)v
+echo [!a]*
+echo [^a]*
+echo [!abc]*
+echo ""a""
+echo """"
+echo a""
+unset A
+unset A B
+echo ~
+echo ~/x
+echo "x $(echo one two) y"
+echo "$(echo fixed)"

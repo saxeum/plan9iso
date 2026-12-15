@@ -36,7 +36,23 @@ func TestSemanticBugs(t *testing.T) {
 		// tilde: bash expands, rc does not; use rc's $home
 		{"tilde-home", "echo ~", "echo $home"},
 		{"tilde-slash", "echo ~/sub", "echo $home/sub"},
-		{"tilde-user-kept", "echo ~user", "echo ~user"}, // no rc equivalent
+
+		// glob class negation: bash [!a]/[^a] must become rc's [~a], else rc
+		// matches a literal ! or a -- the wrong set (flex2 corpus).
+		{"glob-neg-bang", "echo [!a]*", "echo [~a]*"},
+		{"glob-neg-caret", "echo [^a]*", "echo [~a]*"},
+		{"glob-neg-multi", "echo [!abc]*", "echo [~abc]*"},
+		{"glob-class-plain", "echo [abc]*", "echo [abc]*"}, // a plain class is untouched
+
+		// empty "" contributes nothing; joining parts with ^ would emit a
+		// bare ^ (a syntax error), so an empty quoted string becomes ''.
+		{"empty-dquote-both", `echo ""a""`, "echo ''^a^''"},
+		{"empty-dquote-only", `echo """"`, "echo ''^''"},
+		{"empty-dquote-trail", `echo a""`, "echo a^''"},
+
+		// unset: rc has no `unset` builtin; `NAME=()` empties the variable.
+		{"unset-one", "unset A", "A=()"},
+		{"unset-many", "unset A B", "A=() B=()"},
 	}
 	for _, c := range cases {
 		got, err := Translate(c.in)

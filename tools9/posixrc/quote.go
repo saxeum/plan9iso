@@ -46,6 +46,17 @@ func unescapeUnquoted(s string) (string, []bool) {
 			glob = append(glob, false) // escaped => literal, not a glob
 			continue
 		}
+		// bash complements a glob class with a leading ! or ^ ([!a], [^a]);
+		// rc does it with ~ ([~a]).  A verbatim [!a] in rc matches a literal
+		// ! or a -- the wrong set -- so rewrite to [~a].  Only a class with a
+		// closing ] is a class.
+		if c == '[' && i+2 < len(s) && (s[i+1] == '!' || s[i+1] == '^') &&
+			strings.IndexByte(s[i+2:], ']') >= 0 {
+			out = append(out, '[', '~')
+			glob = append(glob, true, true)
+			i++ // skip the ! or ^
+			continue
+		}
 		out = append(out, c)
 		glob = append(glob, isGlobByte(c))
 	}
