@@ -57,6 +57,9 @@ func TestRefusals(t *testing.T) {
 		`echo "$(echo x)"`, // cmdsubst inside "..." is one string, rc cannot
 		"read x",
 		"X=1 echo $X", // prefix assign read in the same command
+		// an array literal: ignoring Assign.Array used to emit `a=''`,
+		// silently dropping the elements.  Found by the coverage test.
+		"a=(x y)",
 	}
 	for _, in := range refused {
 		_, err := Translate(in)

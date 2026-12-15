@@ -232,6 +232,11 @@ func (e *emitter) assign(b *strings.Builder, a *syntax.Assign) error {
 	if a.Append {
 		return &Refusal{Reason: "`+=` append-assign is not supported", At: a.Name.Value + "+="}
 	}
+	if a.Array != nil {
+		// `a=(x y)` -- an array literal.  Ignoring Assign.Array would emit
+		// `a=''`, silently dropping the elements.  Refuse.
+		return &Refusal{Reason: "array assignment is not supported", At: a.Name.Value + "=(...)"}
+	}
 	if a.Index != nil {
 		return &Refusal{Reason: "array assignment is not supported", At: a.Name.Value + "[...]"}
 	}
