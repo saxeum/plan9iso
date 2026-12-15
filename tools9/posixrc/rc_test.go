@@ -54,6 +54,7 @@ func TestRefusals(t *testing.T) {
 		"echo {1..3}",
 		"echo ~user",
 		`echo "a$(date) b"`,
+		`echo "$(echo x)"`, // cmdsubst inside "..." is one string, rc cannot
 	}
 	for _, in := range refused {
 		_, err := Translate(in)

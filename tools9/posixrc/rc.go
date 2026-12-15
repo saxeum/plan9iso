@@ -52,7 +52,12 @@ func Translate(src string) (string, error) {
 	return b.String(), nil
 }
 
-type emitter struct{}
+type emitter struct {
+	// inQuote is set while emitting the parts of a bash "..." word: there a
+	// parameter expansion is a single string (rc $"x), not a list, so a
+	// quoted "$x" must not vanish when x is empty.  "$@" is the exception.
+	inQuote bool
+}
 
 // file emits the top-level statements, joined by newlines (rc separates
 // commands with newlines or ';').
@@ -140,6 +145,19 @@ func (e *emitter) cmd(b *strings.Builder, c syntax.Command) error {
 
 // call emits a simple command: assignments, then args, then redirects.
 func (e *emitter) call(b *strings.Builder, c *syntax.CallExpr) error {
+	// bash's `:` is a no-op builtin; rc has none (it would fail as a missing
+	// command), but rc's `true` is exactly that no-op.  With no redirects
+	// `: > f` becomes `true > f`, which truncates the file like bash.
+	if len(c.Assigns) == 0 && len(c.Args) >= 1 && bareWord(c.Args[0]) == ":" {
+		b.WriteString("true")
+		for _, w := range c.Args[1:] {
+			b.WriteByte(' ')
+			if err := e.word(b, w); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	// rc has no `unset` builtin; the idiom is `NAME=()`, which empties the
 	// variable (and, if it was exported, removes it from the environment).
 	// Only rewrite when *every* operand is a bare name -- else leave it and
@@ -376,6 +394,12 @@ func (e *emitter) wordNoGlob(b *strings.Builder, w *syntax.Word) error {
 // single-quoted only when they need it; expansions are unquoted (rc variables
 // are list-safe and not re-globbed) and joined to adjacent literals with ^.
 func (e *emitter) dblQuoted(b *strings.Builder, q *syntax.DblQuoted) error {
+	// Inside bash "..." every expansion is a single string, so param() emits
+	// rc's $"x form (which cannot vanish when the value is empty).  "$@" is
+	// the exception -- it stays a list -- and paramC handles that.  Nested
+	// quotes (a $( ) containing "...") save and restore the flag.
+	defer func(old bool) { e.inQuote = old }(e.inQuote)
+	e.inQuote = true
 	// split into literal runs and expansions
 	type seg struct {
 		lit   string
@@ -517,6 +541,7 @@ func (e *emitter) paramC(b *strings.Builder, p *syntax.ParamExp, concat bool) er
 	//   `$?`->`$status`  `$@`/`$*`->`$*`  `$#`->`$#*`  `$$`->`$pid`
 	//   `$!`->`$apid`    `$0`->`$0` (rc leaves it as the script name)
 	name := p.Param.Value
+	isAt := name == "@" // "$@" is the separate args (a list), not one string
 	switch name {
 	case "@", "*":
 		name = "*"
@@ -547,9 +572,14 @@ func (e *emitter) paramC(b *strings.Builder, p *syntax.ParamExp, concat bool) er
 		return &Refusal{Reason: "parameter substitution `${x/a/b}` is not supported", At: "$" + name}
 	}
 	// rc `$x` is a list; joined with ^ an empty/unset value is a hard error.
-	// rc's `$"x` form is a single string, empty when unset -- the null-safe
-	// equivalent of bash's concatenation.  Only needed when concatenated.
-	if concat && name != "#*" {
+	// rc's `$"x` form is a single string, empty when unset -- bash's "..." is
+	// exactly that (a quoted expansion is one string, never a list), and it is
+	// also the null-safe form for a concatenation.  Use it whenever the word is
+	// quoted or joined; "$@" is the exception -- it stays a list.
+	// A bare `$*` (a list) is correct only for a whole-word "$@"; anywhere a
+	// quote or a concatenation makes bash join it into one string, use $"*.
+	// (Unquoted x$@y is the same: bash joins it, rc must too.)
+	if (concat || (e.inQuote && !isAt)) && name != "#*" {
 		fmt.Fprintf(b, "$\"%s", name)
 		return nil
 	}
@@ -581,6 +611,14 @@ func tildeUser(s string) bool {
 
 // cmdSubst maps `$(cmd)` to rc's backquote “ `{cmd} “.
 func (e *emitter) cmdSubst(b *strings.Builder, c *syntax.CmdSubst, concat bool) error {
+	// A command substitution inside bash "..." is a *single string* (word
+	// splitting is off, internal newlines kept).  rc's `{cmd} is a list that
+	// is split on whitespace -- and $"var only rejoins with spaces, losing
+	// newlines -- so rc cannot express it faithfully.  Refuse rather than
+	// emit something that silently differs (e.g. "$(ls)").
+	if e.inQuote {
+		return &Refusal{Reason: `a command substitution inside "..." is not supported: rc's ` + "`{cmd}`" + ` is a list, bash's is one string`, At: "$()"}
+	}
 	if concat {
 		return &Refusal{Reason: "a command substitution joined to text (`a$(cmd)b`) is not supported: rc expands it as a list, bash as one string", At: "$()"}
 	}

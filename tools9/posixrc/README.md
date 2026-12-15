@@ -84,6 +84,12 @@ or the `:8099` server is down.
 - empty strings: an empty `""` becomes `''` (rc would otherwise emit a bare
   `^`, a syntax error, when joined to a neighbour)
 - `unset NAME` → `NAME=()` (rc has no `unset` builtin; `()` empties the var)
+- `:` → `true` (bash's no-op builtin; rc has none)
+- quoted parameters: inside `"..."` bash makes every expansion one string, so
+  `$x` → `$"x` (rc's bare `$x` is a *list* that vanishes when empty); `"$*"`
+  → `$"*` (one string), but `"$@"` → `$*` (stays a list)
+- `$@`/`$*` joined to text (`x$@y`) → `x^$"*^y` (same one-string rule; a bare
+  `$*` would distribute or die "null list in concatenation")
 - concatenation: bash adjacency → rc free caret `^`
 
 ## What it refuses (by design)
@@ -93,10 +99,11 @@ here-strings, process substitution, brace expansion, parameter operators
 (`${x:-...}`), array subscripts, ANSI-C quoting, `!` negation, and
 
 - **`~user`** home lookup (rc can only expand `~`, via `$home`);
-- **`a$(cmd)b`** — a command substitution *joined to text*.  rc expands a
-  substitution as a *list* and `^` distributes it, so `a$(echo b c)d` would
-  give `abd acd` where bash gives `ab cd`; rc cannot express bash's
-  attachment.  A substitution that is the whole word (`"$(cmd)"`) is fine.
+- **`$(cmd)` joined to text or inside `"..."`.**  rc expands a substitution
+  as a *list*; bash is one string.  `a$(echo b c)d` would give `abd acd` where
+  bash gives `ab cd`, and `"$(ls)"` would split where bash keeps newlines —
+  rc cannot express either, so both are refused.  A plain, unquoted, whole-word
+  `$(cmd)` → `` `{cmd} `` is fine.
 
 ## Regression corpora
 

@@ -53,6 +53,23 @@ func TestSemanticBugs(t *testing.T) {
 		// unset: rc has no `unset` builtin; `NAME=()` empties the variable.
 		{"unset-one", "unset A", "A=()"},
 		{"unset-many", "unset A B", "A=() B=()"},
+
+		// bash "..." makes every expansion one string; rc's bare $x is a
+		// list that vanishes when empty, so a quoted param needs $"x.
+		{"quoted-param", `echo "$x" end`, `echo $"x end`},
+		{"quoted-param-alone", `echo "$x"`, `echo $"x`},
+		{"quoted-star", `echo "$*"`, `echo $"*`}, // "$*" joins to one string
+		{"quoted-at", `echo "$@"`, `echo $*`},    // "$@" stays a list
+		{"quoted-param-concat", `echo "a$x b"`, `echo a^$"x^' b'`},
+
+		// ":" is bash's no-op; rc has none, so map to true.
+		{"colon-noop", ":", "true"},
+		{"colon-redir", ": > log", "true >log"},
+
+		// $@/$* joined to text is one string in bash; $"* is the rc form
+		// (a bare $* would distribute or die "null list in concatenation").
+		{"at-concat", "echo x$@y", `echo x^$"*^y`},
+		{"star-concat", "echo x$*y", `echo x^$"*^y`},
 	}
 	for _, c := range cases {
 		got, err := Translate(c.in)
