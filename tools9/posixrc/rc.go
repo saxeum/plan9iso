@@ -36,20 +36,37 @@ func (r *Refusal) Error() string {
 // Translate converts one POSIX/bash command line to rc.
 // It returns a *Refusal (as error) for out-of-subset input.
 func Translate(src string) (string, error) {
+	out, _, err := TranslateMap(src)
+	return out, err
+}
+
+// LineMap pins one rc *output line* to the bash *source line* it came from.
+// The correspondence is exact and deterministic, which is what makes it part 1
+// of the #31 return-channel framer: "where" in the feedback needs no model.
+type LineMap struct {
+	RCLine   int    // 1-based line in the rc output
+	BashLine int    // 1-based line in the bash input (the statement's start)
+	BashText string // the source text of that bash statement, trimmed
+}
+
+// TranslateMap is Translate plus the source map: for each line of the emitted
+// rc, which bash source line produced it.  Both the rc and the map are D's
+// output; neither is a guess.
+func TranslateMap(src string) (string, []LineMap, error) {
 	src = strings.TrimSpace(src)
 	if src == "" {
-		return "", &Refusal{Reason: "empty input"}
+		return "", nil, &Refusal{Reason: "empty input"}
 	}
 	f, err := syntax.NewParser().Parse(strings.NewReader(src), "")
 	if err != nil {
-		return "", fmt.Errorf("parse error: %w", err)
+		return "", nil, fmt.Errorf("parse error: %w", err)
 	}
-	e := &emitter{}
+	e := &emitter{srcLines: strings.Split(src, "\n")}
 	var b strings.Builder
 	if err := e.file(&b, f); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return b.String(), nil
+	return b.String(), e.map_, nil
 }
 
 type emitter struct {
@@ -57,20 +74,42 @@ type emitter struct {
 	// parameter expansion is a single string (rc $"x), not a list, so a
 	// quoted "$x" must not vanish when x is empty.  "$@" is the exception.
 	inQuote bool
+
+	// srcLines holds the original bash source, split on "\n", so the source
+	// map can quote the statement a given rc line came from.
+	srcLines []string
+	// map_ records, per emitted rc line, the bash source line behind it.
+	map_ []LineMap
 }
 
 // file emits the top-level statements, joined by newlines (rc separates
-// commands with newlines or ';').
+// commands with newlines or ';'), and records the source map for each emitted
+// line.
 func (e *emitter) file(b *strings.Builder, f *syntax.File) error {
 	for i, st := range f.Stmts {
 		if i > 0 {
 			b.WriteByte('\n')
 		}
+		rcLine := strings.Count(b.String(), "\n") + 1
 		if err := e.stmt(b, st); err != nil {
 			return err
 		}
+		bl := int(st.Pos().Line())
+		e.map_ = append(e.map_, LineMap{
+			RCLine:   rcLine,
+			BashLine: bl,
+			BashText: e.bashLine(bl),
+		})
 	}
 	return nil
+}
+
+// bashLine returns the trimmed text of 1-based source line n ("" if absent).
+func (e *emitter) bashLine(n int) string {
+	if n-1 < 0 || n-1 >= len(e.srcLines) {
+		return ""
+	}
+	return strings.TrimSpace(e.srcLines[n-1])
 }
 
 // stmt emits one statement (its command plus trailing redirects).
@@ -163,6 +202,14 @@ func (e *emitter) call(b *strings.Builder, c *syntax.CallExpr) error {
 	// the wrong command, so refuse.
 	if len(c.Args) >= 1 && bareWord(c.Args[0]) == "read" {
 		return &Refusal{Reason: "`read` (bash's stdin read) has no rc equivalent; Plan 9 `read` is a different command", At: "read"}
+	}
+	// `set` is a bash *builtin* with no rc counterpart: rc has no shell
+	// options (no `set -e`, `set -u`, `set -o pipefail`) and its `set` is not a
+	// command at all.  Passing it through emits valid rc that names a missing
+	// program -- the silent-corruption shape of #31.  Refuse so the authored
+	// bash is corrected, not run broken.
+	if len(c.Args) >= 1 && bareWord(c.Args[0]) == "set" {
+		return &Refusal{Reason: "`set` is a bash builtin with no rc equivalent (rc has no shell options)", At: "set"}
 	}
 	// rc has no `unset` builtin; the idiom is `NAME=()`, which empties the
 	// variable (and, if it was exported, removes it from the environment).

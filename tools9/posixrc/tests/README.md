@@ -12,6 +12,12 @@ The translator is a pure function; test it as one.
   confirm it is *valid rc*.
 - `flexdiff.sh` — **differential**: run the line under bash and the translation
   under rc, compare output and exit status.  A divergence is a behavioural bug.
+- `gediff.sh` — **generated differential** (#26): a seeded, *decidable* random
+  corpus (`cmd/gencorpus`, see `internal/gencorpus`) run as bash on the host and
+  as the translated rc on the **guest**.  Csmith rule: where bash<->rc
+  equivalence is undecidable the generator EXCLUDES the case, never counts it as
+  a bug (that is why `wc` is out -- see `internal/oracle/README.md`).  A
+  divergence here is a real translator bug, because equivalence was decidable.
 - `../bugs_test.go`, `../rc_test.go` — per-construct regressions in Go.
 
 ## Mode 2 — live: rc *runs*, and its effects are checked by more rc
