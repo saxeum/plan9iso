@@ -1,0 +1,171 @@
+# POSIX shell constructs and rc behaviours, one per line.
+# Lines starting with '#' are comments and are ignored.
+echo hello
+echo hello world
+echo 'single quoted'
+echo "double quoted"
+echo "with 'single' inside"
+echo 'with "double" inside'
+echo a\ b
+echo back\\slash
+echo "tab\there"
+echo *
+echo *.go
+echo ?
+echo [abc]
+echo ~
+echo ~/sub
+# --- parameters ---
+echo $x
+echo ${x}
+echo ${x}abc
+echo pre${x}post
+echo $#
+echo $?
+echo $$
+echo $!
+echo $0
+echo $1 $2 $9
+echo $@
+echo $*
+echo ${#x}
+echo ${x:-default}
+echo ${x:=assign}
+echo ${x:+alt}
+echo ${x:?err}
+echo ${x#pre}
+echo ${x##pre}
+echo ${x%suf}
+echo ${x%%suf}
+echo ${x/a/b}
+echo ${x//a/b}
+# --- command substitution ---
+echo $(date)
+echo `date`
+echo "prefix $(date) suffix"
+x=$(date)
+echo "$(echo nested $(echo deep))"
+# --- arithmetic ---
+echo $((1+2))
+x=$((1*2))
+echo $((x+1))
+# --- redirection ---
+echo hi > out.txt
+echo hi >> out.txt
+cat < in.txt
+cmd 2> err.txt
+cmd 2>&1
+cmd > out 2>&1
+cmd &> both.txt
+cmd &>> both.txt
+cmd 1>&2
+cmd 2>&1 | tee log
+cmd >| clobber.txt
+cmd <> rw.txt
+# --- pipelines, lists, operators ---
+a | b
+a | b | c
+a && b
+a || b
+a && b || c
+a; b
+a; b; c
+! a
+a &
+a & b
+a && { b; c; }
+( a; b )
+{ a; b; }
+# --- control flow ---
+if true; then echo yes; fi
+if true; then a; else b; fi
+if a; then b; elif c; then d; else e; fi
+for i in 1 2 3; do echo $i; done
+while true; do a; done
+until false; do a; done
+case $x in a) echo A;; b) echo B;; esac
+f() { echo hi; }
+# --- heredoc / herestring ---
+cat <<HEREDOC_MARK
+cat <<-HEREDOC_MARK
+cat <<< "herestring"
+# --- mixed ---
+VAR=1 cmd arg
+VAR=1 VAR2=2 cmd
+x=1; y=2; echo $((x+y))
+echo ${x}${y}
+echo "a"b"c"
+# --- harder quoting / word cases ---
+echo "a b"
+echo 'a b'
+echo a"b"c
+echo "a"'b'"c"
+echo ${x}${y}${z}
+echo a$b
+echo ${x:-y}
+echo "$x$y"
+echo "${x}y"
+x=1 y=2
+echo --flag
+echo -n
+echo --
+echo -
+echo a=b
+echo =a
+echo .hidden
+echo ./rel
+echo /abs
+echo ../up
+cmd --opt=val
+cmd -abc
+cmd -- -x
+echo $x$y
+echo ${x}$y
+VAR=1
+VAR=1 cmd
+echo "$@"
+echo "${x}"
+echo 'it''s'
+echo "quote\"inside"
+echo 'back\slash'
+cmd arg1 arg2 arg3
+true && echo ok
+false || echo fallback
+echo a | cat
+cat /etc/hostname
+echo $(echo hi)
+a & b & c
+echo one; echo two
+echo ""
+echo ''
+echo "a b c"
+echo "a*b"
+echo 'a*b'
+echo "*.go"
+echo \*.go
+echo a\*b
+echo "a\*b"
+echo "tab	literal"
+printf '%s\n' hi
+echo "double  space"
+echo   multi   space
+x="a b"; echo $x
+echo "$(echo a)$(echo b)"
+echo "x$(echo y)z"
+echo pre$(echo mid)post
+echo ${x}abc${y}
+true; echo $status
+false; echo $status
+echo "a;b"
+echo 'a;b'
+echo "a&b"
+echo 'a&b'
+echo "a|b"
+echo 'a|b'
+echo "a>b"
+echo "a<b"
+echo "a^b"
+echo 'a^b'
+echo "(a)"
+echo "{a}"
+echo 'a`b'

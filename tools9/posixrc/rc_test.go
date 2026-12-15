@@ -11,7 +11,7 @@ func TestTranslate(t *testing.T) {
 		{"cmd &> all", "cmd >all >[2=1]"},
 		{"cmd &>> all", "cmd >>all >[2=1]"},
 		{"grep foo 1>&2", "grep foo >[1=2]"},
-		{"echo ${x}.c", "echo $x^.c"},
+		{"echo ${x}.c", "echo $\"x^.c"},
 		{"echo $?", "echo $status"},
 		{"echo $@", "echo $*"},
 		{"a=$(date)", "a=`{date}"},
@@ -21,8 +21,8 @@ func TestTranslate(t *testing.T) {
 		{"sleep 5 &", "sleep 5 &"},
 		{"echo hi", "echo hi"},
 		{`echo "hello world"`, "echo 'hello world'"},
-		{`echo "x=${y}.c"`, "echo 'x='^$y^.c"},
-		{`echo "a "$x`, "echo 'a '^$x"},
+		{`echo "x=${y}.c"`, "echo x=^$\"y^.c"},
+		{`echo "a "$x`, "echo 'a '^$\"x"},
 	}
 	for _, c := range cases {
 		got, err := Translate(c.in)

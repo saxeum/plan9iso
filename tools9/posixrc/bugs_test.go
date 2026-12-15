@@ -1,0 +1,51 @@
+package posixrc
+
+import "testing"
+
+// TestSemanticBugs pins the fixes for the divergences the flex corpus found
+// (tests/flex.corpus, tests/flexdiff.sh).  Each case once produced rc that
+// dropped a glob, ate a backslash, or died with "null list in concatenation".
+func TestSemanticBugs(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		// globs must stay patterns (were being single-quoted, killing them)
+		{"glob-star", "echo *", "echo *"},
+		{"glob-suffix", "echo *.go", "echo *.go"},
+		{"glob-quest", "echo a?", "echo a?"},
+		{"glob-class", "echo [abc]", "echo [abc]"},
+		{"glob-assign-literal", "x=*", "x='*'"}, // assignment RHS is not a glob
+
+		// POSIX backslash escapes (rc has none; `\x` must become literal x)
+		{"esc-space", `echo a\ b`, "echo 'a b'"},
+		{"esc-star", `echo \*`, "echo '*'"},
+		{"esc-semicolon", `echo a\;b`, "echo 'a;b'"},
+		{"esc-in-dquote-literal", `echo "a\tb"`, `echo a\tb`}, // \t literal in ""
+		{"esc-in-dquote-dollar", `echo "a\$x"`, `echo 'a$x'`}, // \$ is literal $
+
+		// special parameters (were wrong or a syntax error)
+		{"argc", "echo $#", "echo $#*"}, // bash $# == rc $#*
+		{"shell-pid", "echo $$", "echo $pid"},
+		{"last-bg-pid", "echo $!", "echo $apid"},
+		{"length", "echo ${#x}", "echo $#x"}, // unchanged: $#x is rc's length
+
+		// null-safe concatenation (rc $x^y dies when x is empty; $"x does not)
+		{"concat-param", "echo ${x}.c", `echo $"x^.c`},
+		{"concat-prefix", "echo pre${x}post", `echo pre^$"x^post`},
+		{"concat-in-dquote", `echo "x=${y}.c"`, `echo x=^$"y^.c`},
+		{"bare-param-plain", "echo $x", "echo $x"}, // no ^ => no need for $"
+
+		// tilde: bash expands, rc does not; use rc's $home
+		{"tilde-home", "echo ~", "echo $home"},
+		{"tilde-slash", "echo ~/sub", "echo $home/sub"},
+		{"tilde-user-kept", "echo ~user", "echo ~user"}, // no rc equivalent
+	}
+	for _, c := range cases {
+		got, err := Translate(c.in)
+		if err != nil {
+			t.Errorf("%s: Translate(%q) error: %v", c.name, c.in, err)
+			continue
+		}
+		if got != c.want {
+			t.Errorf("%s: Translate(%q)\n got: %q\nwant: %q", c.name, c.in, got, c.want)
+		}
+	}
+}

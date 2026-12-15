@@ -2,13 +2,19 @@ package posixrc
 
 import "strings"
 
-// rcQuoteLit quotes an unquoted literal word for rc.  rc's metacharacters
-// differ from bash's; the conservative set here is taken from rc(1) "Free
-// Carets" and the lexer's special characters.
-//
-// rc specials (lex.c isword): ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ]
-// ^ ` { | } ~.  A word needing no quoting is emitted bare (idiomatic); else it
-// is single-quoted.
+// rc specials needing a quote when they appear in a word (rc(1) "Arguments
+// and Variables"): a blank, tab, newline, or # ; & | ^ $ ` ' { } ( ) < >
+// (the lexer also treats " and ! specially).  We quote conservatively.
+const rcSpecials = "#;&|^$`'{}()<> \t\n*?["
+
+// rc glob metacharacters: a *word* containing any of * ? [ is a file pattern.
+// These are the only characters rc treats as globs.
+func isGlobByte(b byte) bool {
+	return b == '*' || b == '?' || b == '['
+}
+
+// rcQuoteLit quotes a literal string for rc.  A word needing no quoting is
+// emitted bare (idiomatic); else it is single-quoted, with ” for a quote.
 func rcQuoteLit(s string) string {
 	if s == "" {
 		return "''"
@@ -20,23 +26,71 @@ func rcQuoteLit(s string) string {
 }
 
 func needsRCQuote(s string) bool {
-	for _, r := range s {
-		if strings.ContainsRune("!\"#$%&'()*;<>?@[\\]^`{|}~ \t", r) {
-			return true
-		}
-		// '=' only matters at the start of a word in rc; leave it be mid-word.
-		if r == '=' {
-			return true
-		}
-	}
-	return false
+	// glob bytes count too: rcQuoteLit is only ever called for text that must
+	// be literal, so a bare * ? [ here would wrongly become a pattern.
+	return strings.ContainsAny(s, rcSpecials)
 }
 
-// dqEscape escapes characters that are special inside rc double quotes.
-// Inside " ", only ` and " need care (rc still expands $ inside " ").
-func dqEscape(s string) string {
-	s = strings.ReplaceAll(s, "\\", "\\\\")
-	s = strings.ReplaceAll(s, "\"", "\\\"")
-	s = strings.ReplaceAll(s, "`", "\\`")
-	return s
+// unescapeUnquoted interprets POSIX backslash escapes in an *unquoted* bash
+// literal, returning the text bash would produce and a per-byte mask of which
+// bytes are glob-active (an unescaped * ? or [).  In bash, `\c` yields the
+// literal c; elsewhere c is itself (with * ? [ active as globs).
+func unescapeUnquoted(s string) (string, []bool) {
+	var out []byte
+	var glob []bool
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '\\' && i+1 < len(s) {
+			i++
+			out = append(out, s[i])
+			glob = append(glob, false) // escaped => literal, not a glob
+			continue
+		}
+		out = append(out, c)
+		glob = append(glob, isGlobByte(c))
+	}
+	return string(out), glob
+}
+
+// emitUnquoted writes an unquoted bash literal as rc, preserving globs (so a
+// * stays a pattern) while quoting literal runs that need it.  With noGlob, a
+// glob byte is forced literal (used for assignment right-hand sides, which rc
+// does not glob but bash does not either).
+func emitUnquoted(b *strings.Builder, s string, noGlob bool) {
+	lit, mask := unescapeUnquoted(s)
+	i := 0
+	for i < len(lit) {
+		g := mask[i] && !noGlob
+		j := i
+		for j < len(lit) && (mask[j] && !noGlob) == g {
+			j++
+		}
+		run := lit[i:j]
+		if g {
+			b.WriteString(run) // a glob run: leave bare
+		} else {
+			b.WriteString(rcQuoteLit(run))
+		}
+		i = j
+	}
+}
+
+// unescapeQuoted interprets POSIX escapes inside a bash double-quoted run:
+// only \ $ ` " and newline are escapes; before any other character a backslash
+// is retained literally.
+func unescapeQuoted(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '\\' && i+1 < len(s) {
+			switch s[i+1] {
+			case '$', '`', '"', '\\':
+				b.WriteByte(s[i+1])
+				i++
+				continue
+			}
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }

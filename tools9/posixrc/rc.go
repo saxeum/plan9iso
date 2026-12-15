@@ -179,7 +179,9 @@ func (e *emitter) assign(b *strings.Builder, a *syntax.Assign) error {
 		b.WriteString("''") // rc: empty assignment
 		return nil
 	}
-	return e.word(b, a.Value)
+	// rc does NOT glob an assignment RHS, and neither does bash; force any
+	// glob bytes literal so `x=*` stays the string "*" (as in bash).
+	return e.wordNoGlob(b, a.Value)
 }
 
 // binary emits `a && b`, `a || b`, `a | b`.
@@ -312,9 +314,30 @@ func (e *emitter) word(b *strings.Builder, w *syntax.Word) error {
 	if w == nil {
 		return nil
 	}
+	concat := len(w.Parts) > 1
 	for i, p := range w.Parts {
 		if i > 0 {
 			b.WriteByte('^') // free caret, made explicit
+		}
+		if err := e.partC(b, p, concat); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// wordNoGlob is word() for contexts where rc must not glob (assignment RHS).
+func (e *emitter) wordNoGlob(b *strings.Builder, w *syntax.Word) error {
+	if w == nil {
+		return nil
+	}
+	for i, p := range w.Parts {
+		if i > 0 {
+			b.WriteByte('^')
+		}
+		if lit, ok := p.(*syntax.Lit); ok {
+			emitUnquoted(b, lit.Value, true)
+			continue
 		}
 		if err := e.part(b, p); err != nil {
 			return err
@@ -343,9 +366,12 @@ func (e *emitter) dblQuoted(b *strings.Builder, q *syntax.DblQuoted) error {
 			cur.Reset()
 			haveCur = false
 		}
-		// render expansion into a temp builder
+		// render expansion into a temp builder.  Inside "..." a param joined to
+		// a literal is concatenated with ^, so use the null-safe form; a bare
+		// expansion (no neighbours) stays plain.
 		var tb strings.Builder
-		if err := e.part(&tb, p); err != nil {
+		joined := haveCur || len(segs) > 0 || len(q.Parts) > 1
+		if err := e.partC(&tb, p, joined); err != nil {
 			return err
 		}
 		segs = append(segs, seg{lit: tb.String(), isLit: false})
@@ -369,7 +395,10 @@ func (e *emitter) dblQuoted(b *strings.Builder, q *syntax.DblQuoted) error {
 			b.WriteByte('^')
 		}
 		if sg.isLit {
-			b.WriteString(rcQuoteLit(sg.lit))
+			// globs are inert inside bash ""; the run is a plain string, so
+			// unescape (bash-"" rules) then quote it whole -- do NOT re-run
+			// the unquoted-glob machinery, which would eat a literal backslash.
+			b.WriteString(rcQuoteLit(unescapeQuoted(sg.lit)))
 		} else {
 			b.WriteString(sg.lit)
 		}
@@ -378,9 +407,24 @@ func (e *emitter) dblQuoted(b *strings.Builder, q *syntax.DblQuoted) error {
 }
 
 func (e *emitter) part(b *strings.Builder, p syntax.WordPart) error {
+	return e.partC(b, p, false)
+}
+
+// partC is part() with a flag saying the part is joined to a neighbour with ^.
+// In that position an rc `$x` that is unset or empty raises "null list in
+// concatenation", where bash yields the empty string; the flag makes param()
+// pick rc's null-safe form.
+func (e *emitter) partC(b *strings.Builder, p syntax.WordPart, concat bool) error {
 	switch x := p.(type) {
 	case *syntax.Lit:
-		b.WriteString(rcQuoteLit(x.Value))
+		// an *unquoted* bash literal: interpret POSIX backslash escapes and
+		// keep globs active (a bare * ? [ stays a pattern in rc too).
+		if home, ok := tildeHome(x.Value); ok {
+			// bash expands a leading ~/ (rc has no tilde): use rc's $home.
+			fmt.Fprintf(b, "$home%s", home)
+			return nil
+		}
+		emitUnquoted(b, x.Value, false)
 	case *syntax.SglQuoted:
 		// rc single quotes: '' escapes a quote; contents are literal.
 		if x.Dollar {
@@ -397,7 +441,7 @@ func (e *emitter) part(b *strings.Builder, p syntax.WordPart) error {
 		// We only emit quotes where the literal actually needs them.
 		return e.dblQuoted(b, x)
 	case *syntax.ParamExp:
-		return e.param(b, x)
+		return e.paramC(b, x, concat)
 	case *syntax.CmdSubst:
 		return e.cmdSubst(b, x)
 	case *syntax.ArithmExp:
@@ -418,19 +462,35 @@ func (e *emitter) part(b *strings.Builder, p syntax.WordPart) error {
 // several bash forms have a different idiomatic shape; where the mapping is not
 // clean we refuse rather than guess.
 func (e *emitter) param(b *strings.Builder, p *syntax.ParamExp) error {
+	return e.paramC(b, p, false)
+}
+
+func (e *emitter) paramC(b *strings.Builder, p *syntax.ParamExp, concat bool) error {
 	// `${#x}` -> `$#x`
 	if p.Length {
 		fmt.Fprintf(b, "$#%s", p.Param.Value)
 		return nil
 	}
 	// `${x}` / `$x` -> `$x`
-	// Special bash params: `$?`->`$status`, `$0`->`$0`, `$@`/`$*`->`$*`.
+	// Special bash params, mapped to rc's idioms:
+	//   `$?`->`$status`  `$@`/`$*`->`$*`  `$#`->`$#*`  `$$`->`$pid`
+	//   `$!`->`$apid`    `$0`->`$0` (rc leaves it as the script name)
 	name := p.Param.Value
 	switch name {
 	case "@", "*":
 		name = "*"
 	case "?":
 		name = "status"
+	case "#":
+		// bash `$#` is the argument *count*; rc spells that `$#*`
+		// (`$#x` is the length of $x, a different thing).
+		name = "#*"
+	case "$":
+		// bash `$$` is the shell PID; rc's is `$pid` (`$$` is a syntax error).
+		name = "pid"
+	case "!":
+		// bash `$!` is the last background PID; rc's is `$apid`.
+		name = "apid"
 	}
 	// any operator (default/assign/error/trim) is out of subset
 	if p.Exp != nil {
@@ -445,8 +505,28 @@ func (e *emitter) param(b *strings.Builder, p *syntax.ParamExp) error {
 	if p.Repl != nil {
 		return &Refusal{Reason: "parameter substitution `${x/a/b}` is not supported", At: "$" + name}
 	}
+	// rc `$x` is a list; joined with ^ an empty/unset value is a hard error.
+	// rc's `$"x` form is a single string, empty when unset -- the null-safe
+	// equivalent of bash's concatenation.  Only needed when concatenated.
+	if concat && name != "#*" {
+		fmt.Fprintf(b, "$\"%s", name)
+		return nil
+	}
 	fmt.Fprintf(b, "$%s", name)
 	return nil
+}
+
+// tildeHome recognises bash's leading-tilde expansion in an unquoted literal
+// (`~`, `~/x`) and returns the remainder after `~` (so rc can use `$home`).
+// A bare `~name` is a user lookup, which rc cannot do; it is left alone.
+func tildeHome(s string) (string, bool) {
+	if s == "~" {
+		return "", true
+	}
+	if len(s) > 1 && s[0] == '~' && s[1] == '/' {
+		return s[1:], true
+	}
+	return "", false
 }
 
 // cmdSubst maps `$(cmd)` to rc's backquote “ `{cmd} “.
