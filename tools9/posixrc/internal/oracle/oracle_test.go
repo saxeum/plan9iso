@@ -75,10 +75,11 @@ func TestDifferential(t *testing.T) {
 			if want.Stdout != got.Stdout {
 				t.Errorf("stdout:\n bash=%q\n rc  =%q\n rc script: %s", want.Stdout, got.Stdout, rcScript)
 			}
-			for name, wf := range want.Files {
-				if gf, ok := got.Files[name]; ok && gf != wf {
-					t.Errorf("file %s:\n bash=%q\n rc  =%q\n rc script: %s", name, wf, gf, rcScript)
-				}
+			// symmetric file rule: a file rc fails to create, or creates that
+			// bash did not, is a divergence (see compare.go, level 5).
+			if FilesDiverge(want, got) {
+				t.Errorf("touched files differ:\n bash=%v\n rc  =%v\n rc script: %s",
+					want.Files, got.Files, rcScript)
 			}
 		})
 	}

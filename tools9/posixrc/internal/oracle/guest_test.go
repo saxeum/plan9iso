@@ -45,7 +45,7 @@ func TestGuestDifferential(t *testing.T) {
 		{"stdout_file", nil, `echo alpha > out.txt`},
 		{"append", map[string]string{"out.txt": "a"}, `echo b >> out.txt`},
 		{"stderr_merge", nil, `echo OUT; echo ERR >&2`},
-		{"pipe", map[string]string{"f": "pear\napple"}, `cat f | sort`},
+		{"pipe", map[string]string{"f": "pear\napple\n"}, `cat f | sort`},
 		{"andor", nil, `ls /no/such/path 2> /dev/null; echo recovered`},
 		{"cmdsubst", nil, `echo $(echo fixed)`},
 		{"var_concat", nil, `x=abc; echo ${x}.def`},
@@ -74,10 +74,11 @@ func TestGuestDifferential(t *testing.T) {
 			if want.Stdout != got.Stdout {
 				t.Errorf("stdout:\n bash=%q\n guest-rc=%q\n rc: %s", want.Stdout, got.Stdout, rcScript)
 			}
-			for name, wf := range want.Files {
-				if gf, ok := got.Files[name]; ok && gf != wf {
-					t.Errorf("file %s:\n bash=%q\n guest-rc=%q\n rc: %s", name, wf, gf, rcScript)
-				}
+			// symmetric file rule: a file guest-rc fails to create, or creates
+			// that bash did not, is a divergence too (see compare.go).
+			if FilesDiverge(want, got) {
+				t.Errorf("touched files differ:\n bash=%v\n guest-rc=%v\n rc: %s",
+					want.Files, got.Files, rcScript)
 			}
 			_ = exec.Command
 		})

@@ -54,11 +54,29 @@ func (g *Guest) Run(rcScript string, seed map[string]string) (Result, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "rm -rf %s; mkdir -p %s; cd %s; ", dir, dir, dir)
 	for name, body := range seed {
-		// rev9ctl carries ONE line to the guest, so multi-line seeds are
-		// written with an append per line (after creating the file empty).
+		// rev9ctl carries ONE line to the guest and the guest has no `printf`,
+		// so a seed is written line by line.  `echo` ALWAYS adds a newline, so
+		// reproducing a body exactly takes care at the end:
+		//   - split on "\n"; a trailing "" means the body ended in a newline;
+		//   - echo every interior line normally (each adds its "\n");
+		//   - the final line, if the body did NOT end in a newline, must be
+		//     written with `echo -n` (verified to suppress the newline on
+		//     9front) or the file gains a newline the host oracle's does not.
+		// Both a spurious trailing blank line and a missing-newline seed were
+		// found by the symmetric file check in level 5.
 		fmt.Fprintf(&b, "echo -n '' > %s; ", rcQuote(name))
-		for _, ln := range strings.Split(body, "\n") {
-			fmt.Fprintf(&b, "echo %s >> %s; ", rcQuote(ln), rcQuote(name))
+		lines := strings.Split(body, "\n")
+		endsNL := len(lines) > 1 && lines[len(lines)-1] == ""
+		if endsNL {
+			lines = lines[:len(lines)-1]
+		}
+		for i, ln := range lines {
+			lastNoNL := i == len(lines)-1 && !endsNL
+			flag := ""
+			if lastNoNL {
+				flag = "-n "
+			}
+			fmt.Fprintf(&b, "echo %s%s >> %s; ", flag, rcQuote(ln), rcQuote(name))
 		}
 	}
 	b.WriteString("rcfile=rc.out; ")
@@ -68,7 +86,14 @@ func (g *Guest) Run(rcScript string, seed map[string]string) (Result, error) {
 	b.WriteString("echo ORACLE-STATUS $status; ")
 	b.WriteString("echo ORACLE-STDOUT; cat $rcfile; ")
 	b.WriteString("echo ORACLE-FILES; ")
-	b.WriteString("for (f in *) { if (! ~ $f rc.out) { echo ORACLE-FILE ^$f; cat $f } }; ")
+	// Note the explicit space: `echo ORACLE-FILE ^$f` in rc concatenates with
+	// NO separator (^ is bare juxtaposition), yielding "ORACLE-FILEout.txt" and
+	// defeating the parser's "ORACLE-FILE " prefix. The space must be inside
+	// the quotes: 'ORACLE-FILE '^$f.
+	// Each file is bracketed by explicit markers on their own lines, so a body
+	// with NO trailing newline (whose `cat` would otherwise run straight into
+	// the next marker, e.g. `"a"ORACLE-END`) is still parseable.
+	b.WriteString("for (f in *) { if (! ~ $f rc.out) { echo 'ORACLE-FILE '^$f; echo ORACLE-BODY; cat $f; echo ORACLE-ENDBODY } }; ")
 	b.WriteString("echo ORACLE-END")
 
 	out, err := g.run(b.String())
@@ -119,12 +144,26 @@ func parseGuest(s string) (Result, error) {
 		}
 		if strings.HasPrefix(l, "ORACLE-FILE ") {
 			name := strings.TrimPrefix(l, "ORACLE-FILE ")
-			i++
-			var body []string
-			for i < len(lines) && !strings.HasPrefix(lines[i], "ORACLE-FILE ") && strings.TrimSpace(lines[i]) != "ORACLE-END" {
-				body = append(body, lines[i])
+			for i < len(lines) && strings.TrimSpace(lines[i]) != "ORACLE-BODY" {
 				i++
 			}
+			i++ // past ORACLE-BODY
+			// The body may end without a newline, in which case `cat`'s last
+			// line glues to the marker: "appleORACLE-ENDBODY". Split the marker
+			// off the final line.
+			var body []string
+			for i < len(lines) {
+				ln := lines[i]
+				if idx := strings.Index(ln, "ORACLE-ENDBODY"); idx >= 0 {
+					if pre := ln[:idx]; pre != "" {
+						body = append(body, pre)
+					}
+					break
+				}
+				body = append(body, ln)
+				i++
+			}
+			i++ // past ORACLE-ENDBODY
 			if name == "rc.out" || name == "" {
 				continue
 			}
