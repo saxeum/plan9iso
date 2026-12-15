@@ -1,4 +1,8 @@
-# 14_plan9_native -- TIER C: bash-shaped vs Plan 9 idiomatic.
+# 14_plan9_native -- TIER C: bash-shaped vs Plan 9 idiomatic.  This is the
+# boundary-class note's own example made executable: "the `wait`-shaped plan
+# where the file is `status`" -- a plan whose *strategy* is wrong for the system,
+# not whose syntax is.  Dialect translation cannot reach it, and this program
+# does not pretend otherwise.
 #
 # SECTION 1 (bash the wrong way): a plan that *thinks in Linux*.  It stages a
 # variable through a temp file, reads it back with `cat | grep`, and uses

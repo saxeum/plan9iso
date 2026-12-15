@@ -86,6 +86,22 @@ failure is a **success of the test**: it *finds the boundary of the boundary* �
 the place where the right command is still the wrong *idea* for Plan 9, and no
 translator can repair it.  Do not read Tier C red as something breaking.
 
+The tiers are the boundary-class analysis made executable.  From the note that
+motivates them (`deterministic-boundary-class.md`, "Where it does *not*
+generalise"):
+
+> It does not reach the base.  Dialect translation fixes *how* a thing is said,
+> never *what* to say.  The bash-shaped plan survives translation — every action
+> valid rc, the composition nonsense.  The `ps`-shaped plan on a `/proc`-native
+> system; the `wait`-shaped plan where the file is `status`.  No amount of
+> deterministic boundary fixes that, because a plan is not a lookup.
+
+Tier A probes exactly *where* the deterministic regime is said to end (state
+across the seam).  Tier B crosses constructs the subset lacks.  Tier C is the
+named example itself — 14 is the plan that reaches for `/proc/self/status` where
+9front's file is `/proc/N/status` — written bash-shape first so the boundary can
+be measured rather than asserted.
+
 ## Why this found what the corpora did not
 
 Driving a *program* on the **real 9front guest rc** exposed a fault the host
