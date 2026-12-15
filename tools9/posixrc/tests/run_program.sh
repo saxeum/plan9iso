@@ -176,9 +176,12 @@ fi
 # ---- host-vs-guest divergence (axis note) ---------------------------------
 hv=""
 if [ -n "${BOTH:-}" ]; then
-	other=""; 
+	other=""
 	if [ "$mode" = host ]; then other=$(run_guest "$assembled" || true); else other=$(run_host "$assembled" || true); fi
-	if [ "$other" = "$out" ]; then hv="same"; else hv="DIFFER"; fi
+	# normalise pid-like digit runs (>=4 digits): they churn per run/target and
+	# are not a divergence of meaning.
+	norm() { printf '%s' "$1" | sed -E 's/[0-9]{4,}/PID/g'; }
+	if [ "$(norm "$other")" = "$(norm "$out")" ]; then hv="same"; else hv="DIFFER"; fi
 	echo
 	echo "----- host-vs-guest: $hv -----"
 	[ "$hv" = DIFFER ] && { echo "  (the other target said:)"; printf '%s\n' "$other" | sed 's/^/    /'; }

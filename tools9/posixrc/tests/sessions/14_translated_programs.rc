@@ -298,3 +298,118 @@ if(grep -s 'miss-count=0' /tmp/10_status_chain.session.out)
 if not
 	echo MISSING^' 10_status_chain miss-count=0'
 
+# ---- program: 11_background ----
+echo '=== 11_background ==='
+{
+	mkdir -p /tmp/pr11
+	sleep 1 &
+echo 'bg started'
+	work=`{echo 'foreground work done'}
+	echo $"work >/tmp/pr11/work.txt
+	cat /tmp/pr11/work.txt
+	sleep 1 &
+	bpid=$apid
+	echo bpid-captured
+	wait
+	echo 'waited-bpid='^$"bpid >/tmp/pr11/done.txt
+	cat /tmp/pr11/done.txt
+	test -f /tmp/pr11/done.txt && echo bg-complete >>/tmp/pr11/done.txt
+	cat /tmp/pr11/done.txt
+} > /tmp/11_background.session.out
+cat /tmp/11_background.session.out
+if(grep -s 'bg started' /tmp/11_background.session.out)
+	echo OK^' 11_background bg started'
+if not
+	echo MISSING^' 11_background bg started'
+if(grep -s 'foreground work done' /tmp/11_background.session.out)
+	echo OK^' 11_background foreground work done'
+if not
+	echo MISSING^' 11_background foreground work done'
+if(grep -s 'waited-bpid=' /tmp/11_background.session.out)
+	echo OK^' 11_background waited-bpid='
+if not
+	echo MISSING^' 11_background waited-bpid='
+if(grep -s 'bg-complete' /tmp/11_background.session.out)
+	echo OK^' 11_background bg-complete'
+if not
+	echo MISSING^' 11_background bg-complete'
+
+# ---- program: 12_nested_capture ----
+echo '=== 12_nested_capture ==='
+{
+	mkdir -p /tmp/pr12
+	echo alpha >/tmp/pr12/a.txt
+	echo beta >/tmp/pr12/b.txt
+	inner=`{echo `{echo alpha}}
+	echo 'inner='^$"inner
+	outer=`{echo `{cat `{echo /tmp/pr12/a.txt}}}
+	echo 'outer='^$"outer
+	nested=`{echo `{echo `{echo gamma} `{echo delta}}}
+	echo 'nested='^$"nested
+	inner=`{echo `{echo alpha}}
+	echo $"inner >/tmp/pr12/got.txt
+	grep -c alpha /tmp/pr12/got.txt >/tmp/pr12/m.txt
+	n=`{cat /tmp/pr12/m.txt}
+	echo 'matched='^$"n
+	words=`{echo one two three}
+	echo 'words='^$"words
+	wc=`{echo `{echo one two three} | wc -w}
+	echo 'wc='^$"wc
+} > /tmp/12_nested_capture.session.out
+cat /tmp/12_nested_capture.session.out
+if(grep -s 'inner=alpha' /tmp/12_nested_capture.session.out)
+	echo OK^' 12_nested_capture inner=alpha'
+if not
+	echo MISSING^' 12_nested_capture inner=alpha'
+if(grep -s 'outer=alpha' /tmp/12_nested_capture.session.out)
+	echo OK^' 12_nested_capture outer=alpha'
+if not
+	echo MISSING^' 12_nested_capture outer=alpha'
+if(grep -s 'nested=gamma delta' /tmp/12_nested_capture.session.out)
+	echo OK^' 12_nested_capture nested=gamma delta'
+if not
+	echo MISSING^' 12_nested_capture nested=gamma delta'
+if(grep -s 'matched=1' /tmp/12_nested_capture.session.out)
+	echo OK^' 12_nested_capture matched=1'
+if not
+	echo MISSING^' 12_nested_capture matched=1'
+
+# ---- program: 13_group_subshell ----
+echo '=== 13_group_subshell ==='
+{
+	mkdir -p /tmp/pr13
+	{ echo one; echo two } > /tmp/pr13/s1.txt
+	{ echo three; echo four } > /tmp/pr13/s2.txt
+	cat /tmp/pr13/s1.txt /tmp/pr13/s2.txt
+	@{ cd /tmp; pwd } > /tmp/pr13/sub.txt
+	sub=`{cat /tmp/pr13/sub.txt}
+	echo 'sub='^$"sub
+	echo hi | { cat } > /tmp/pr13/grp.txt
+	cat /tmp/pr13/grp.txt
+} > /tmp/13_group_subshell.session.out
+cat /tmp/13_group_subshell.session.out
+if(grep -s 'one' /tmp/13_group_subshell.session.out)
+	echo OK^' 13_group_subshell one'
+if not
+	echo MISSING^' 13_group_subshell one'
+if(grep -s 'two' /tmp/13_group_subshell.session.out)
+	echo OK^' 13_group_subshell two'
+if not
+	echo MISSING^' 13_group_subshell two'
+if(grep -s 'three' /tmp/13_group_subshell.session.out)
+	echo OK^' 13_group_subshell three'
+if not
+	echo MISSING^' 13_group_subshell three'
+if(grep -s 'four' /tmp/13_group_subshell.session.out)
+	echo OK^' 13_group_subshell four'
+if not
+	echo MISSING^' 13_group_subshell four'
+if(grep -s 'sub=/tmp' /tmp/13_group_subshell.session.out)
+	echo OK^' 13_group_subshell sub=/tmp'
+if not
+	echo MISSING^' 13_group_subshell sub=/tmp'
+if(grep -s 'hi' /tmp/13_group_subshell.session.out)
+	echo OK^' 13_group_subshell hi'
+if not
+	echo MISSING^' 13_group_subshell hi'
+
