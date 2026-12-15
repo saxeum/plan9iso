@@ -5,7 +5,10 @@
 # are checked by further rc commands -- not by scraping pixels.
 #
 #   ./tests/run_session.sh tests/sessions/01_file_edit.rc
-export DISPLAY=:0 PLAN9=/usr/lib/plan9
+export PLAN9=/usr/lib/plan9
+# run on a private display so devdraw's pointer grab cannot reach the real
+# mouse; start one with tests/9term_vnc.sh.  Override with RCDISPLAY.
+export DISPLAY=${RCDISPLAY:-:5}
 sess=${1:?usage: run_session.sh <session.rc>}
 sess=$(cd "$(dirname "$sess")" && pwd)/$(basename "$sess")
 W=$(xdotool search --class 9term 2>/dev/null | head -1)

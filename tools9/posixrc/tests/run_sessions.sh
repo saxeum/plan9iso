@@ -7,7 +7,10 @@
 #
 # The full transcript is echoed to stdout and left in $LOG (default
 # /tmp/sessions.log).
-export DISPLAY=:0 PLAN9=/usr/lib/plan9
+export PLAN9=/usr/lib/plan9
+# run on a private display so devdraw's pointer grab cannot reach the real
+# mouse; start one with tests/9term_vnc.sh.  Override with RCDISPLAY.
+export DISPLAY=${RCDISPLAY:-:5}
 here=$(cd "$(dirname "$0")" && pwd)
 LOG=${LOG:-/tmp/sessions.log}
 

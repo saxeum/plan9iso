@@ -1,0 +1,32 @@
+# 10 -- sam addresses: select a *range* by pattern, replace the whole block,
+# and verify by line position and content.  More complex editing.
+rm -f /tmp/s10
+{
+	echo 'header'
+	echo 'BEGIN'
+	echo 'old line 1'
+	echo 'old line 2'
+	echo 'END'
+	echo 'footer'
+} > /tmp/s10
+# replace everything from BEGIN through END with a new block.  sam's ',' range
+# from one regex to another: /BEGIN/,/END/c/.../  (\n for newlines).
+printf '/BEGIN/,/END/c/new block A\\nnew block B\nw /tmp/s10\nq\n' | sam -d /tmp/s10
+# verify: header still line 1, footer now the last line (4) -- the block
+# BEGIN..END (4 lines) became 2, so 6 lines -> 4.
+if (~ `{sed -n 1p /tmp/s10} header)
+	echo PASS-header
+if not
+	echo FAIL-header: `{sed -n 1p /tmp/s10}
+if (~ `{sed -n 2p /tmp/s10} 'new block A')
+	echo PASS-blockA
+if not
+	echo FAIL-blockA: `{sed -n 2p /tmp/s10}
+if (~ `{sed -n 4p /tmp/s10} footer)
+	echo PASS-footer
+if not
+	echo FAIL-footer: `{sed -n 5p /tmp/s10}
+if (~ `{wc -l < /tmp/s10} 4)
+	echo PASS-count
+if not
+	echo FAIL-count: `{wc -l < /tmp/s10}

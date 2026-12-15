@@ -1,0 +1,30 @@
+# 12 -- chained stages: summarize a log with a pipeline, have sam edit a config,
+# then a second pipeline consumes the edited config.  Complex rc: pipelines,
+# command substitution, and a sam edit feeding the next stage.
+rm -rf /tmp/s12
+mkdir -p /tmp/s12
+{
+	echo 'INFO start'
+	echo 'ERROR bad'
+	echo 'INFO ok'
+	echo 'ERROR worse'
+	echo 'INFO done'
+} > /tmp/s12/log
+# stage 1: count ERROR lines
+errs=`{grep ERROR /tmp/s12/log | wc -l}
+echo errors=$errs
+# config: initially threshold 99 (so 2 errors is fine)
+{ echo 'threshold 99' } > /tmp/s12/cfg
+# nb: a bare s uses dot; give the range ,  (=0,$) so it matches.
+printf ',s/99/1/\nw /tmp/s12/cfg\nq\n' | sam -d /tmp/s12/cfg
+thr=`{sed -n 's/^threshold //p' /tmp/s12/cfg}
+echo threshold=$thr
+# stage 2: compare (using expr; rc has no arithmetic)
+if (test $errs -gt $thr)
+	echo VERDICT-alarm
+if not
+	echo VERDICT-ok
+if (~ $errs 2 && ~ $thr 1)
+	echo PASS-counts
+if not
+	echo FAIL counts err=$errs thr=$thr

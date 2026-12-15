@@ -1,0 +1,21 @@
+# 13 -- conditional multi-file editing: sam's X/regexp/ applies a command only
+# to files whose name matches.  Edit the .cfg files, leave the others alone,
+# and verify with a checksum.
+rm -rf /tmp/s13
+mkdir -p /tmp/s13
+echo 'version=1' > /tmp/s13/app.cfg
+echo 'version=1' > /tmp/s13/db.cfg
+echo 'version=1' > /tmp/s13/README
+echo 'version=1' > /tmp/s13/notes.txt
+# bump version only in *.cfg
+printf 'X/\\.cfg$/ ,s/version=1/version=2/\nX w\nq\n' | sam -d /tmp/s13/app.cfg /tmp/s13/db.cfg /tmp/s13/README /tmp/s13/notes.txt
+cfg=`{grep -l 'version=2' /tmp/s13/*.cfg | wc -l}
+echo cfgs-bumped=$cfg
+if (~ $cfg 2)
+	echo PASS-cfg
+if not
+	echo FAIL-cfg=$cfg
+if (~ `{cat /tmp/s13/README} 'version=1')
+	echo PASS-untouched
+if not
+	echo FAIL-untouched: `{cat /tmp/s13/README}

@@ -33,10 +33,17 @@ can also watch it in the 9term.
 
 ### Requirements
 
-A running `9term` with `rc` on `$DISPLAY` (see `../9term-demo.sh` to start one),
-`xdotool`, and on the host PATH: `sam`, `sed`, `go`.  The 9term runs rc on the
-host's filesystem, so `sam -d` edits host files (a small edit script on stdin:
-`/pat/c/repl`, `w file`, `b file` to switch files, `q`).
+A running `9term` with `rc`, plus `xdotool`, and on the host PATH: `sam`, `sed`,
+`go`.  The 9term runs rc on the host's filesystem, so `sam -d` edits host files
+(a small edit script on stdin: `/pat/c/repl`, `w file`, `b file` to switch
+files, `X/re/ cmd` to edit across files, `q`).
+
+**Run the 9term on a private display, not the desktop.**  plan9port devdraw
+grabs the X pointer to implement the Plan 9 3-button mouse (snarf on button 2,
+menu on button 3); when the grab sticks it hijacks the real mouse and blocks
+window resize.  `tests/9term_vnc.sh start` runs an Xvnc `:$DISP` (default `:5`)
+and a 9term inside it, so the grab is confined.  The runners default to
+`DISPLAY=:5`; override with `RCDISPLAY`.
 
 ### rc idioms these sessions rely on
 
@@ -50,3 +57,21 @@ session scripts first):
 - no here-docs; build a file with a `{ echo ...; echo ... } > file` block.
 - `~\`{cmd}` for output; `if (~ \`{cat f} want)` for a string compare.
 - `sed -n 2p` to print *just* line 2 (`2q` means "through line 2").
+
+## Sessions
+
+| # | scenario | the complex bit |
+|---|----------|-----------------|
+| 01 | create a file, edit with sam, verify | sam edit script on stdin |
+| 02 | pipelines and text processing | rc pipelines, `~\`{...}` |
+| 03 | rc list variables and `for()` | lists, `$#name` |
+| 04 | sam editing several files in one run | `b file` switches the current file |
+| 05 | write, `chmod +x`, run a script | build a file without a here-doc |
+| 06 | structural sam edits | delete/insert by line address |
+| 07 | both modes | run a translated rc, verify by rc |
+| 08 | write a program with sam, build, run | toolchain in the loop |
+| 09 | cross-file refactor | `X ,s/old/new/g` then `X w` across `*.go` |
+| 10 | sam range replace | `/BEGIN/,/END/c/.../` — block by pattern |
+| 11 | fix a bug in source, run its test | sam edit, then `go test` FAIL→PASS |
+| 12 | chained stages | pipeline → sam config edit → pipeline |
+| 13 | conditional multi-file edit | `X/\.cfg$/ ...` edits only matching files |
