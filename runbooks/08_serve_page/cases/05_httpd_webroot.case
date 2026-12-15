@@ -1,0 +1,5 @@
+# CEGIS case (guest-verified): ip/httpd's `-w` webroot must lie inside the
+# namespace it serves (default /lib/namespace.httpd, which binds only under
+# /usr/web).  A webroot under /tmp is invisible -> 404 (a REAL 404, not
+# "interrupted" -- the server is working, the file is not in its namespace).
+# Serve from /usr/web; the URL path is the file's path under that webroot.

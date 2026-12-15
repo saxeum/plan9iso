@@ -46,3 +46,6 @@
 # --- review working notes (the PDF is the committed artifact) ---
 /review.md
 docs/*/review.md
+
+# review.md is working notes; the PDF is the committed artifact.
+/review.md

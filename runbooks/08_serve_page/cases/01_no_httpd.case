@@ -1,0 +1,2 @@
+# CEGIS case: no python http.server on 9front.  A page is served by an rc
+# listener over /net/tcp -- minimally meta-similar, GOAL oracle.

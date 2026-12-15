@@ -1,0 +1,3 @@
+# CEGIS case: `go build` is on both, but the ORCHESTRATION (mkdir, redirect,
+# run the binary) is OS-shaped; the GOAL oracle (binary runs, prints the
+# expected string) is what verifies it, not a byte-diff.

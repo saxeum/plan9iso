@@ -1,0 +1,6 @@
+# CEGIS case: the LITERAL rename is byte-identical on both OSes.
+# input:  old=foo new=bar on "foo foo; foobar"
+# expect: "bar bar; barbar"   (substring, NOT word-boundary: foobar -> barbar)
+# Both bindings use the same literal s/old/new/g, so the differential oracle
+# can be honest.  A word-boundary variant would NOT be meta-similar (see the
+# trap case) -- 9front sed has no \b.

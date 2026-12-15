@@ -1,0 +1,2 @@
+# CEGIS case: there is no `ss` on 9front.  A listener is observed through
+# /net/tcp/N/status, not a socket-API query -- base divergence.

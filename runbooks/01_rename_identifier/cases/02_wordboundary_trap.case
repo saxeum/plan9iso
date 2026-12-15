@@ -1,0 +1,4 @@
+# CEGIS case (the trap): a WORD-BOUNDARY rename is NOT meta-similar.
+# 9front sed has no \b; a \b pattern silently no-ops.  The binding must refuse
+# a word-boundary request or use a portable expression, never approximate.
+# This case documents why the task is "literal token", not "symbol".

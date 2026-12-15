@@ -1,0 +1,10 @@
+# CEGIS case (guest-verified): `path` is rc's COMMAND SEARCH PATH.  Assigning to
+# it (`path=$2` to hold a URL path) silently breaks every later unqualified
+# command lookup.  Isolated on host rc:
+#   rc -c 'path=page; echo hi'   -> echo: No such file or directory
+#   rc -c 'path=/tmp; echo hi'   -> echo: No such file or directory  (still!)
+#   rc -c 'urlpath=page; /bin/echo hi' -> hi
+# On the guest it surfaced as the confusing
+#   ./08.rc:17: echo: directory entry not found: 'page'
+# The fix is to rename the variable (urlpath).  This is a BASE/idiom fact: the
+# translator would have to refuse or rename `path` -- it can never approximate.
