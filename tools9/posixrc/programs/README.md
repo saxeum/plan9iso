@@ -76,7 +76,7 @@ actually ships (`echo`, `cat`, `grep`, `sort`, `uniq`, `tee`, `awk`, `sed`,
 |------|--------|
 | 1 ran correctly | 7 / 7 |
 | 2 refusals / recovered | 7 / 7 (6 rephrase, 1 native-rc bypass) |
-| 3 distinct constructs crossed | 15 |
+| 3 distinct constructs crossed | 14 |
 | 4 translator bypasses | 1 |
 
 The one bypass (05_perfile) is a per-file loop each of whose iterations has its

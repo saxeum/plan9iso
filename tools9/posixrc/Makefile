@@ -2,7 +2,7 @@
 GO   ?= go
 RC   ?= /usr/lib/plan9/bin/rc
 
-.PHONY: build build-guest test test-diff test-guest e2e integration fmt clean
+.PHONY: build build-guest test test-diff test-guest programs e2e integration fmt clean
 
 build:
 	$(GO) build -o posixrc ./cmd/posixrc
@@ -22,6 +22,11 @@ test-guest:
 # cross-build the plan9/amd64 artifact (what the guest runs)
 build-guest:
 	GOOS=plan9 GOARCH=amd64 $(GO) build -o posixrc.plan9 ./cmd/posixrc
+
+# complex programs driven *through* the translator, run on the guest (#28):
+# multi-command, stateful plans, not single-command corpora.  See programs/README.
+programs:
+	./tests/run_programs.sh
 
 # end-to-end: build, ship to the guest via :8099, run there, compare
 e2e:
