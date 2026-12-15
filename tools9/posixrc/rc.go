@@ -1,0 +1,473 @@
+// Package posixrc translates a defined subset of POSIX/bash command lines to
+// idiomatic Plan 9 rc(1).
+//
+// Design (see docs/posix-rc/RESEARCH.md, epic #23):
+//   - front-end: mvdan.cc/sh/v3 parses to a POSIX AST; we map syntax, not text.
+//   - the unit is a command line the agent will run, not a script.
+//   - fail loud: anything outside the subset is refused, never guessed.
+//
+// The target grammar and semantics are normative: mnt/sys/src/cmd/rc/syn.y and
+// mnt/sys/man/1/rc.
+package posixrc
+
+import (
+	"fmt"
+	"io"
+	"strings"
+
+	"mvdan.cc/sh/v3/syntax"
+)
+
+// Refusal is returned when the input uses something outside the translatable
+// subset.  It is deliberately distinct from a parse error: a refusal means
+// "this has no clean rc equivalent", which is a feature, not a failure.
+type Refusal struct {
+	Reason string // human-readable
+	At     string // the offending construct, best-effort
+}
+
+func (r *Refusal) Error() string {
+	if r.At != "" {
+		return fmt.Sprintf("refused: %s (%s)", r.Reason, r.At)
+	}
+	return "refused: " + r.Reason
+}
+
+// Translate converts one POSIX/bash command line to rc.
+// It returns a *Refusal (as error) for out-of-subset input.
+func Translate(src string) (string, error) {
+	src = strings.TrimSpace(src)
+	if src == "" {
+		return "", &Refusal{Reason: "empty input"}
+	}
+	f, err := syntax.NewParser().Parse(strings.NewReader(src), "")
+	if err != nil {
+		return "", fmt.Errorf("parse error: %w", err)
+	}
+	e := &emitter{}
+	var b strings.Builder
+	if err := e.file(&b, f); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
+type emitter struct{}
+
+// file emits the top-level statements, joined by newlines (rc separates
+// commands with newlines or ';').
+func (e *emitter) file(b *strings.Builder, f *syntax.File) error {
+	for i, st := range f.Stmts {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		if err := e.stmt(b, st); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// stmt emits one statement (its command plus trailing redirects).
+func (e *emitter) stmt(b *strings.Builder, st *syntax.Stmt) error {
+	if st.Negated {
+		// bash `! cmd` is out of subset (rc has no direct equivalent here).
+		return &Refusal{Reason: "`!` negation is not supported", At: "!"}
+	}
+	if st.Background {
+		// `cmd &` -> rc `cmd &` is valid and idiomatic.
+		if err := e.cmd(b, st.Cmd); err != nil {
+			return err
+		}
+		b.WriteString(" &")
+	} else {
+		if err := e.cmd(b, st.Cmd); err != nil {
+			return err
+		}
+	}
+	// redirects attached to the statement, left to right
+	for _, r := range st.Redirs {
+		s, err := e.redir(r)
+		if err != nil {
+			return err
+		}
+		b.WriteByte(' ')
+		b.WriteString(s)
+	}
+	return nil
+}
+
+func (e *emitter) cmd(b *strings.Builder, c syntax.Command) error {
+	switch x := c.(type) {
+	case *syntax.CallExpr:
+		return e.call(b, x)
+	case *syntax.BinaryCmd:
+		return e.binary(b, x)
+	case *syntax.Block:
+		// { ... } is out of subset for a single command line.
+		return &Refusal{Reason: "brace block `{ ... }` is not supported", At: "{}"}
+	case *syntax.Subshell:
+		// ( ... ) -> rc subshell is `@ { ... }`; refuse for now.
+		return &Refusal{Reason: "subshell `( ... )` is not yet supported", At: "()"}
+	case *syntax.IfClause:
+		return &Refusal{Reason: "`if` is not supported (command-line scope)", At: "if"}
+	case *syntax.ForClause:
+		return &Refusal{Reason: "`for` is not supported (command-line scope)", At: "for"}
+	case *syntax.WhileClause:
+		return &Refusal{Reason: "`while`/`until` is not supported (command-line scope)", At: "while"}
+	case *syntax.CaseClause:
+		return &Refusal{Reason: "`case` is not supported; rc uses `switch`", At: "case"}
+	case *syntax.FuncDecl:
+		return &Refusal{Reason: "function definitions are not supported (command-line scope)", At: "fn"}
+	case *syntax.ArithmCmd:
+		return &Refusal{Reason: "`(( ))` arithmetic is not supported", At: "(( ))"}
+	case *syntax.TestClause:
+		return &Refusal{Reason: "`[[ ]]` is not supported; rc uses `~` and `test`", At: "[[ ]]"}
+	case *syntax.LetClause:
+		return &Refusal{Reason: "`let` is not supported", At: "let"}
+	case *syntax.DeclClause:
+		return &Refusal{Reason: "`declare`/`local`/`export` is not supported", At: "decl"}
+	case *syntax.TimeClause:
+		return &Refusal{Reason: "`time` is not supported", At: "time"}
+	case *syntax.CoprocClause:
+		return &Refusal{Reason: "`coproc` is not supported", At: "coproc"}
+	case nil:
+		return nil
+	default:
+		return &Refusal{Reason: fmt.Sprintf("unsupported construct %T", c)}
+	}
+}
+
+// call emits a simple command: assignments, then args, then redirects.
+func (e *emitter) call(b *strings.Builder, c *syntax.CallExpr) error {
+	// Assignments: `VAR=val cmd` -> rc `VAR=val cmd` (bare `=` is rc's assign).
+	for i, a := range c.Assigns {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		if err := e.assign(b, a); err != nil {
+			return err
+		}
+	}
+	if len(c.Assigns) > 0 && len(c.Args) > 0 {
+		b.WriteByte(' ')
+	}
+	for i, w := range c.Args {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		if err := e.word(b, w); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (e *emitter) assign(b *strings.Builder, a *syntax.Assign) error {
+	if a.Append {
+		return &Refusal{Reason: "`+=` append-assign is not supported", At: a.Name.Value + "+="}
+	}
+	if a.Index != nil {
+		return &Refusal{Reason: "array assignment is not supported", At: a.Name.Value + "[...]"}
+	}
+	if a.Name == nil {
+		return &Refusal{Reason: "anonymous assignment", At: "="}
+	}
+	b.WriteString(a.Name.Value)
+	b.WriteByte('=')
+	if a.Value == nil {
+		b.WriteString("''") // rc: empty assignment
+		return nil
+	}
+	return e.word(b, a.Value)
+}
+
+// binary emits `a && b`, `a || b`, `a | b`.
+func (e *emitter) binary(b *strings.Builder, c *syntax.BinaryCmd) error {
+	if err := e.stmt(b, c.X); err != nil {
+		return err
+	}
+	switch c.Op {
+	case syntax.AndStmt:
+		b.WriteString(" && ")
+	case syntax.OrStmt:
+		b.WriteString(" || ")
+	case syntax.Pipe:
+		b.WriteString(" | ")
+	default:
+		return &Refusal{Reason: fmt.Sprintf("unsupported binary operator %v", c.Op)}
+	}
+	return e.stmt(b, c.Y)
+}
+
+// redir maps a bash redirection to rc.  rc redirects by fd in brackets and
+// applies them left to right, exactly as bash does, so order is preserved.
+//
+//	bash `>f`      -> rc `>f`
+//	bash `>>f`     -> rc `>>f`
+//	bash `<f`      -> rc `<f`
+//	bash `2>f`     -> rc `>[2]f`
+//	bash `2>&1`    -> rc `>[2=1]`
+//	bash `1>&2`    -> rc `>[1=2]`
+//	bash `&>f`     -> rc `>f >[2=1]`  (both streams; left to right)
+func (e *emitter) redir(r *syntax.Redirect) (string, error) {
+	var b strings.Builder
+	fd := ""
+	if r.N != nil {
+		fd = r.N.Value
+	}
+	switch r.Op {
+	case syntax.RdrOut: // >word
+		e.emitFd(&b, fd, ">")
+	case syntax.AppOut: // >>word
+		e.emitFd(&b, fd, ">>")
+	case syntax.RdrIn: // <word
+		e.emitFd(&b, fd, "<")
+	case syntax.RdrInOut: // <>word
+		e.emitFd(&b, fd, "<>")
+	case syntax.DplOut: // n>&m  (dup output fd)
+		return e.dup(fd, r.Word, ">")
+	case syntax.DplIn: // n<&m  (dup input fd)
+		return e.dup(fd, r.Word, "<")
+	case syntax.RdrAll, syntax.AppAll: // &>word / &>>word (redirect both)
+		var w strings.Builder
+		if err := e.word(&w, r.Word); err != nil {
+			return "", err
+		}
+		op := ">"
+		if r.Op == syntax.AppAll {
+			op = ">>"
+		}
+		// stdout to file, then stderr to stdout (order matters: left to right)
+		return op + w.String() + " >[2=1]", nil
+	case syntax.RdrClob, syntax.AppClob: // >|word / >>|word  (clobber)
+		// no clean rc equivalent of clobber-by-explicit-op; plain append/out
+		// is the same effect in rc (rc has no noclobber default).
+		if r.Op == syntax.RdrClob {
+			e.emitFd(&b, fd, ">")
+		} else {
+			e.emitFd(&b, fd, ">>")
+		}
+	case syntax.Hdoc: // <<eof
+		return "", &Refusal{Reason: "here-document `<<` is not supported", At: "<<"}
+	case syntax.DashHdoc:
+		return "", &Refusal{Reason: "here-document `<<-` is not supported", At: "<<-"}
+	case syntax.WordHdoc: // <<<word
+		return "", &Refusal{Reason: "here-string `<<<` is not supported; rc uses a pipe", At: "<<<"}
+	default:
+		return "", &Refusal{Reason: fmt.Sprintf("unsupported redirection %v", r.Op)}
+	}
+	var w strings.Builder
+	if err := e.word(&w, r.Word); err != nil {
+		return "", err
+	}
+	b.WriteString(w.String())
+	return b.String(), nil
+}
+
+// emitFd writes `OP[fd]word` handling the optional fd qualifier.
+func (e *emitter) emitFd(b *strings.Builder, fd, op string) {
+	if fd == "" || fd == "1" && op == ">" {
+		b.WriteString(op)
+		return
+	}
+	if fd == "" {
+		b.WriteString(op)
+		return
+	}
+	b.WriteString(op)
+	b.WriteByte('[')
+	b.WriteString(fd)
+	b.WriteByte(']')
+}
+
+// dup handles `n>&m` -> rc `>[n=m]` and `n<&m` -> rc `<[n=m]`.
+func (e *emitter) dup(fd string, w *syntax.Word, op string) (string, error) {
+	var b strings.Builder
+	// the word must be a literal number (or `-` to close)
+	if w == nil || len(w.Parts) != 1 {
+		return "", &Refusal{Reason: "`>&` to a non-literal fd is not supported", At: op + "&"}
+	}
+	lit, ok := w.Parts[0].(*syntax.Lit)
+	if !ok {
+		return "", &Refusal{Reason: "`>&` to a non-literal fd is not supported", At: op + "&"}
+	}
+	tgt := lit.Value
+	lfd := fd
+	if lfd == "" {
+		lfd = "1"
+	}
+	if op == "<" {
+		// `n<&m` -> `<[n=m]`; `0<&m` -> `<[0=m]`
+		fmt.Fprintf(&b, "<[%s=%s]", lfd, tgt)
+	} else {
+		fmt.Fprintf(&b, ">[%s=%s]", lfd, tgt)
+	}
+	return b.String(), nil
+}
+
+// word emits a word.  Multiple parts mean concatenation in the source with no
+// intervening space; rc makes that explicit with the caret operator `^`.
+func (e *emitter) word(b *strings.Builder, w *syntax.Word) error {
+	if w == nil {
+		return nil
+	}
+	for i, p := range w.Parts {
+		if i > 0 {
+			b.WriteByte('^') // free caret, made explicit
+		}
+		if err := e.part(b, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dblQuoted emits the rc equivalent of a bash "..." word.  Literal runs are
+// single-quoted only when they need it; expansions are unquoted (rc variables
+// are list-safe and not re-globbed) and joined to adjacent literals with ^.
+func (e *emitter) dblQuoted(b *strings.Builder, q *syntax.DblQuoted) error {
+	// split into literal runs and expansions
+	type seg struct {
+		lit   string
+		isLit bool
+	}
+	var segs []seg
+	flush := func() {}
+	_ = flush
+	var cur strings.Builder
+	haveCur := false
+	emitExp := func(p syntax.WordPart) error {
+		if haveCur {
+			segs = append(segs, seg{lit: cur.String(), isLit: true})
+			cur.Reset()
+			haveCur = false
+		}
+		// render expansion into a temp builder
+		var tb strings.Builder
+		if err := e.part(&tb, p); err != nil {
+			return err
+		}
+		segs = append(segs, seg{lit: tb.String(), isLit: false})
+		return nil
+	}
+	for _, p := range q.Parts {
+		if lit, ok := p.(*syntax.Lit); ok {
+			cur.WriteString(lit.Value)
+			haveCur = true
+			continue
+		}
+		if err := emitExp(p); err != nil {
+			return err
+		}
+	}
+	if haveCur {
+		segs = append(segs, seg{lit: cur.String(), isLit: true})
+	}
+	for i, sg := range segs {
+		if i > 0 {
+			b.WriteByte('^')
+		}
+		if sg.isLit {
+			b.WriteString(rcQuoteLit(sg.lit))
+		} else {
+			b.WriteString(sg.lit)
+		}
+	}
+	return nil
+}
+
+func (e *emitter) part(b *strings.Builder, p syntax.WordPart) error {
+	switch x := p.(type) {
+	case *syntax.Lit:
+		b.WriteString(rcQuoteLit(x.Value))
+	case *syntax.SglQuoted:
+		// rc single quotes: '' escapes a quote; contents are literal.
+		if x.Dollar {
+			return &Refusal{Reason: "`$'...'` ANSI-C quoting is not supported", At: "$'...'"}
+		}
+		b.WriteByte('\'')
+		b.WriteString(strings.ReplaceAll(x.Value, "'", "''"))
+		b.WriteByte('\'')
+	case *syntax.DblQuoted:
+		// rc has NO double-quote syntax: a quoted word is single-quoted
+		// (rc(1)).  A bash "..." is therefore mapped to rc single quotes,
+		// with any expansions concatenated out of the quotes via ^, e.g.
+		//   bash "date is $(cmd)"  ->  rc 'date is '^`{cmd}
+		// We only emit quotes where the literal actually needs them.
+		return e.dblQuoted(b, x)
+	case *syntax.ParamExp:
+		return e.param(b, x)
+	case *syntax.CmdSubst:
+		return e.cmdSubst(b, x)
+	case *syntax.ArithmExp:
+		return &Refusal{Reason: "`$(( ))` arithmetic expansion is not supported", At: "$(( ))"}
+	case *syntax.ProcSubst:
+		return &Refusal{Reason: "process substitution is not supported", At: "<()"}
+	case *syntax.ExtGlob:
+		return &Refusal{Reason: "extended globbing is not supported", At: "@()"}
+	case *syntax.BraceExp:
+		return &Refusal{Reason: "brace expansion `{a,b}` is not supported", At: "{,}"}
+	default:
+		return &Refusal{Reason: fmt.Sprintf("unsupported word part %T", p)}
+	}
+	return nil
+}
+
+// param maps a POSIX parameter expansion to rc.  rc variables are lists, so
+// several bash forms have a different idiomatic shape; where the mapping is not
+// clean we refuse rather than guess.
+func (e *emitter) param(b *strings.Builder, p *syntax.ParamExp) error {
+	// `${#x}` -> `$#x`
+	if p.Length {
+		fmt.Fprintf(b, "$#%s", p.Param.Value)
+		return nil
+	}
+	// `${x}` / `$x` -> `$x`
+	// Special bash params: `$?`->`$status`, `$0`->`$0`, `$@`/`$*`->`$*`.
+	name := p.Param.Value
+	switch name {
+	case "@", "*":
+		name = "*"
+	case "?":
+		name = "status"
+	}
+	// any operator (default/assign/error/trim) is out of subset
+	if p.Exp != nil {
+		return &Refusal{Reason: "parameter operator `${x:-...}` etc. is not supported", At: "$" + name}
+	}
+	if p.Index != nil {
+		return &Refusal{Reason: "array subscript is not supported", At: "$" + name + "[...]"}
+	}
+	if p.Slice != nil {
+		return &Refusal{Reason: "substring expansion is not supported", At: "$" + name + ":..."}
+	}
+	if p.Repl != nil {
+		return &Refusal{Reason: "parameter substitution `${x/a/b}` is not supported", At: "$" + name}
+	}
+	fmt.Fprintf(b, "$%s", name)
+	return nil
+}
+
+// cmdSubst maps `$(cmd)` to rc's backquote “ `{cmd} “.
+func (e *emitter) cmdSubst(b *strings.Builder, c *syntax.CmdSubst) error {
+	if len(c.Stmts) == 0 {
+		return &Refusal{Reason: "empty command substitution", At: "$()"}
+	}
+	b.WriteString("`{")
+	sub := &emitter{}
+	var inner strings.Builder
+	for i, st := range c.Stmts {
+		if i > 0 {
+			inner.WriteByte(';')
+		}
+		if err := sub.stmt(&inner, st); err != nil {
+			return err
+		}
+	}
+	b.WriteString(inner.String())
+	b.WriteString("}")
+	return nil
+}
+
+var _ = io.Discard
