@@ -1,0 +1,3 @@
+# CEGIS case (the honest limit): the oracle is destructive and VM-only
+# (formatting a partition).  The runbook is human-authored; a model proposing
+# this from scratch cannot be verified cheaply, so generation STOPS here.

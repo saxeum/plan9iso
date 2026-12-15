@@ -1,0 +1,3 @@
+# CEGIS case (the Tier-C origin): a plan that reads /proc/self/status translates
+# PERFECTLY and finds NOTHING on 9front (no /proc/self).  The map was total; the
+# plan was about the wrong system.  This is the case the base layer exists for.

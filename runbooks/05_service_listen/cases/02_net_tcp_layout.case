@@ -1,0 +1,9 @@
+# CEGIS case (guest-verified): /net/tcp/N/status contains NO addresses.  Its
+# first field is the STATE (Closed / Established / Time_wait ...), NOT "tcp".
+# Raw, verbatim:
+#   Closed qin 0 qout 0 rq 0.0 ovl 0 srtt 4000>>3 mdev 1000 ...
+# The addresses are separate files, in `ip!port` form:
+#   /net/tcp/1/local   ::!9999
+#   /net/tcp/1/remote  ::!0
+# A listening socket's remote is `::!0` on this guest, NOT `0.0.0.0!0`.
+# There is also NO `$()` in rc: use backquote-brace `{...}`.

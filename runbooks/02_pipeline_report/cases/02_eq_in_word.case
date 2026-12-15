@@ -1,0 +1,6 @@
+# CEGIS case (guest-verified): an unquoted `=` inside an argument word is an rc
+# SYNTAX ERROR on 9front.  `awk -v c=$col ...` dies:
+#     ./02_pipeline_report.rc:6: token '=': syntax error
+# Minimal fix: quote only the '=' -> `awk -v c'='$col ...`.  (Quoting the value
+# instead, "c=$col", does NOT help -- it is the '=' token that must be quoted.)
+# This is a FIBER fact (how the command is written), found only on the guest.

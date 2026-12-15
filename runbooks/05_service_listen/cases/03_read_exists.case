@@ -1,0 +1,5 @@
+# CEGIS case: an earlier draft claimed `read` is not a Plan 9 command.  Guest
+# check: `whatis read` -> /bin/read, so read(1) EXISTS.  The real constraint on
+# this task is not `read` but that aux/listen1 needs an executable word and that
+# /net/tcp/N/status carries no addresses.  Recorded so the false claim does not
+# creep back in.

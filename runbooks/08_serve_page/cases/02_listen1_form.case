@@ -1,0 +1,9 @@
+# CEGIS case (guest-verified): `tcplisten` is ABSENT.  Two native servers exist:
+#   - `ip/httpd` (a real HTTP server; the binding's choice -- serves a webroot
+#     directory, GET/HEAD, HTTP/1.1);
+#   - `aux/listen1 addr cmd [args]`, which execs an ON-DISK EXECUTABLE.  rc will
+#     NOT accept a {..} block as the command word ("token '{': syntax error")
+#     and will not resolve an in-file `fn` ("directory entry not found").
+#     Without -t it runs as user `none` in a fresh namespace (so /tmp is
+#     invisible); with -t it keeps the caller's namespace.
+#     A working one-shot form (verified): aux/listen1 -t tcp!*!PORT /bin/rc /tmp/h.rc

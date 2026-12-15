@@ -1,0 +1,5 @@
+# CEGIS case (guest-verified): `#!/usr/bin/env rc` FAILS on 9front -- the kernel
+# execs /usr/bin/env, which does not exist:
+#   ./01_rename_identifier.rc: file does not exist: '/usr/bin'
+# rc is /bin/rc.  Bindings must use `#!/bin/rc`.  (Host plan9port has env, so
+# this is invisible off the target -- the cross-compilation lesson again.)

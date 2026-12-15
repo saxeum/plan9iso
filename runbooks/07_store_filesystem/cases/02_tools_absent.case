@@ -1,0 +1,5 @@
+# CEGIS case (guest-verified): on THIS guest `prep` and `fossil/fossil` are
+# ABSENT (whatis prints nothing).  So the binding cannot run here as written --
+# the storage tools are not installed.  Combined with the destructive, VM-only
+# oracle, this is exactly why the runbook is human-authored and never
+# auto-generated (rule 4): its verification cannot be done cheaply or safely.

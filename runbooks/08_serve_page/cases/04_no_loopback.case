@@ -1,0 +1,5 @@
+# CEGIS case (guest-verified): THE GUEST HAS NO LOOPBACK INTERFACE. /net/ipifc
+# shows only 10.0.2.15, fe80::..., fec0::...  So `hget http://127.0.0.1:PORT/`
+# ALWAYS fails with webfs "0 No status interrupted", while the same server
+# fetched via 10.0.2.15 works.  A fetch-per-predicate must dial the guest's own
+# address, not 127.0.0.1.  (This cost the most debugging time of any fact here.)

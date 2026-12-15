@@ -1,0 +1,2 @@
+# CEGIS case: 9front has no `cut`/`head`; a binding that reaches for them is
+# wrong on the target even though the shape is meta-similar.  awk is used.

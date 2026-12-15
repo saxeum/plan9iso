@@ -1,0 +1,7 @@
+# CEGIS case (guest-verified): /proc/N/status is a SINGLE line; the first field
+# is the process NAME, not the state.  Raw, verbatim (pid of `sleep 100 &`):
+#   sleep     glenda     Sleep     0 0 0 0 0 0 12 10 10
+# wc -l = 1.  So `sed 1q` prints the whole line (wrong); the state is FIELD 3,
+# and it is "Sleep", not "Sleeping".  Fix: awk '{print $3; exit}'.
+# The base divergence: Linux /proc/N/stat also has state at field 3, but the
+# file layout differs and there is no /proc/self at all on 9front.
