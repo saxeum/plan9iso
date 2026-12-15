@@ -60,6 +60,10 @@ func TestRefusals(t *testing.T) {
 		// an array literal: ignoring Assign.Array used to emit `a=''`,
 		// silently dropping the elements.  Found by the coverage test.
 		"a=(x y)",
+		// `set` is a bash builtin with no rc equivalent; passing it through
+		// emits valid rc naming a missing program (#31).
+		"set -euo pipefail",
+		"set -u",
 	}
 	for _, in := range refused {
 		_, err := Translate(in)

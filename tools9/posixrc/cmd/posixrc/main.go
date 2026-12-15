@@ -16,12 +16,24 @@ import (
 )
 
 func main() {
-	input, err := readInput(os.Args[1:], os.Stdin)
+	args := os.Args[1:]
+	// -map prints the source map (bash line -> rc line) after the rc, one
+	//   "rc:BASH" line per entry on stderr.  Deterministic, no model (#31).
+	showMap := false
+	filtered := args[:0:0]
+	for _, a := range args {
+		if a == "-map" {
+			showMap = true
+			continue
+		}
+		filtered = append(filtered, a)
+	}
+	input, err := readInput(filtered, os.Stdin)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "read stdin:", err)
 		os.Exit(1)
 	}
-	out, err := posixrc.Translate(input)
+	out, lm, err := posixrc.TranslateMap(input)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		var ref *posixrc.Refusal
@@ -31,6 +43,11 @@ func main() {
 		os.Exit(2)
 	}
 	fmt.Println(out)
+	if showMap {
+		for _, e := range lm {
+			fmt.Fprintf(os.Stderr, "map: rc:%d bash:%d %s\n", e.RCLine, e.BashLine, e.BashText)
+		}
+	}
 }
 
 func joinArgs(a []string) string {
