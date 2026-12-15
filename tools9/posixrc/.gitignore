@@ -1,3 +1,4 @@
-posixrc
-posixrc.plan9
-hostposixrc
+/posixrc
+/posixrc.plan9
+/hostposixrc
+/rctranslate.plan9

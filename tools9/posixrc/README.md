@@ -42,6 +42,27 @@ usable as orchat's command boundary: orchat execs
 `envOr("ORCHAT_RC", "rc") -c cmd`, so a wrapper that pipes `cmd` through
 `posixrc` and into `rc` needs **no orchat source change**.
 
+`cmd/rctranslate` is that wrapper: a drop-in for orchat's `ORCHAT_RC`.  It
+translates the command, then runs the result with the real `rc`:
+
+```
+ORCHAT_RC=/tmp/rctranslate orchat ...      # every run_rc goes through rc
+rctranslate -c 'ls -l 2>&1'                # translate, then exec rc
+rctranslate -translate-only -c '...'       # print the rc, don't run
+rctranslate -show -c '...'                 # show the rc, still run it
+```
+
+Out-of-subset input is **refused**: nothing runs, the reason goes to stderr,
+and the exit code is 3 (or `-fallback` runs the original opt-in).
+
+`make integration` (`./integration.sh`) is the honest #28 test.  The regress
+scorer reads the model's *emitted* command, so a silent translator improves
+behaviour without moving that score; what is measurable and matters is the
+before/after: the same POSIX command under plain rc vs through `rctranslate`.
+`ls /nope 2>/dev/null` under plain rc on 9front prints
+`ls: 2: directory entry not found: '2'` (silent corruption); through the
+wrapper it becomes `ls /nope >[2]/dev/null` and behaves.
+
 `make e2e` (`./e2e.sh`) proves the deployed path end to end: it cross-builds the
 real binary, ships it to the guest through the same `:8099` server the guest
 uses for orchat, runs it there, and checks the guest binary's translations
@@ -76,7 +97,8 @@ make test-diff     # the host differential oracle, verbose
 make test-guest    # the authoritative oracle: bash (host) vs rc (9front guest)
 make build         # -> ./posixrc (host)
 make build-guest   # -> ./posixrc.plan9 (9front/amd64)
-make e2e           # deploy to the guest via :8099 and compare (see #28)
+make e2e           # deploy to the guest via :8099 and compare
+make integration   # the #28 test: the rctranslate ORCHAT_RC boundary
 ```
 
 Two oracles (#26):

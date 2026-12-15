@@ -2,7 +2,7 @@
 GO   ?= go
 RC   ?= /usr/lib/plan9/bin/rc
 
-.PHONY: build build-guest test test-diff test-guest e2e fmt clean
+.PHONY: build build-guest test test-diff test-guest e2e integration fmt clean
 
 build:
 	$(GO) build -o posixrc ./cmd/posixrc
@@ -23,12 +23,16 @@ test-guest:
 build-guest:
 	GOOS=plan9 GOARCH=amd64 $(GO) build -o posixrc.plan9 ./cmd/posixrc
 
-# end-to-end: build, ship to the guest via :8099, run there, compare (see #28)
+# end-to-end: build, ship to the guest via :8099, run there, compare
 e2e:
 	./e2e.sh
+
+# the #28 test: the rctranslate ORCHAT_RC boundary works on the guest
+integration:
+	./integration.sh
 
 fmt:
 	gofmt -w .
 
 clean:
-	rm -f posixrc posixrc.plan9 hostposixrc
+	rm -f posixrc posixrc.plan9 hostposixrc rctranslate.plan9
