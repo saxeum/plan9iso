@@ -14,10 +14,25 @@ test:
 test-diff:
 	RC=$(RC) $(GO) test ./internal/oracle/ -run TestDifferential -v -count=1
 
+# fast generated corpus: decidable random sequences, host plan9port rc (no VM)
+test-genhost:
+	RC=$(RC) $(GO) test ./internal/oracle/ -run TestGeneratedDifferential -v -count=1
+
 # authoritative oracle: bash on the host vs rc on the 9front guest (see #26)
 # needs tools9/rev9ctl built and the guest channel up; skips cleanly otherwise.
 test-guest:
 	$(GO) test ./internal/oracle/ -run TestGuestDifferential -v -count=1
+
+# L7 measured corpus (#26): a seeded, DECIDABLE random corpus of valid POSIX
+# sequences, differential-tested bash-vs-rc on the *guest*.  Csmith rule: where
+# equivalence is undecidable the case is EXCLUDED, never counted as a bug.
+# Widen with GENCORPUS_N / GENCORPUS_SEEDS; skips cleanly if the channel is down.
+test-gencorpus:
+	$(GO) test ./internal/oracle/ -run TestGeneratedGuestDifferential -v -count=1
+
+# standalone generated-corpus run on the guest, with a coverage table
+gediff:
+	./tests/gediff.sh -n $${GEDIF_N:-60} -seed $${GEDIF_SEED:-1}
 
 # cross-build the plan9/amd64 artifact (what the guest runs)
 build-guest:
