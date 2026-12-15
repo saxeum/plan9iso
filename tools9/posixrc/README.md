@@ -57,9 +57,28 @@ Develop on the **Linux host** against plan9port rc — the same `syn.y` grammar 
 the guest — then confirm on the guest.
 
 ```sh
-go test ./...                              # unit + differential oracle
-RC=/usr/lib/plan9/bin/rc go test ./...     # explicit host rc
-go build -o posixrc ./cmd/posixrc
+make test          # unit tests + host differential oracle (fast)
+make test-diff     # the host differential oracle, verbose
+make test-guest    # the authoritative oracle: bash (host) vs rc (9front guest)
+make build         # -> ./posixrc
 ```
 
-If no plan9port rc is found the differential test skips (set `RC=path/to/rc`).
+Two oracles (#26):
+
+- **Host (fast):** bash vs `plan9port` rc (`/usr/lib/plan9/bin/rc`) — same
+  `syn.y` grammar as the guest.  Skips cleanly if no rc is found (set `RC=`).
+- **Guest (authoritative):** bash on the host vs rc on the 9front guest, via
+  `tools9/rev9ctl`.  Needs the channel up and `rev9ctl` built; skips cleanly
+  otherwise.  `internal/oracle/guest.go` drives it.
+
+Both compare exit *success/failure* (rc's `$status` is a string, null on
+success — rc(1)), combined output, and touched files.
+
+Notable rc facts the oracle pinned down (each caught a real bug or would have):
+
+- rc has **no double-quote syntax**; `"..."` is literal.  bash `"..."` → rc
+  `'...'` with `^`-joined expansions.
+- `#` starts a comment in rc (so marker lines must not begin with it).
+- an **empty block `{}`** is a syntax error.
+- `$status` is empty on success, a wait message on failure — not a number.
+- a command for the guest must be **one line** (the channel carries one line).

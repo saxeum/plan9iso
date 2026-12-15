@@ -47,11 +47,14 @@ func Run(shell string, script string, seed map[string]string) (Result, error) {
 
 	cmd := exec.Command(shell, "-c", script)
 	cmd.Dir = dir
-	var out, errb bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &errb
+	// Capture stdout and stderr *combined*, to match the guest channel (which
+	// delivers one merged stream).  Keeping the two oracles' capture shapes
+	// identical is what makes the comparison meaningful.
+	var combined bytes.Buffer
+	cmd.Stdout = &combined
+	cmd.Stderr = &combined
 	err = cmd.Run()
-	res := Result{Stdout: norm(out.String()), Stderr: norm(errb.String())}
+	res := Result{Stdout: norm(combined.String())}
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
 			res.Status = ee.ExitCode()
