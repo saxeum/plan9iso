@@ -4,6 +4,7 @@
 #   make tools         build the host-side binaries (rev9host, rev9ctl, send9, ...)
 #   make rev9          cross-build the guest-side rev9 for 9front/amd64
 #   make gofun         fetch the pinned orchat source from saxeum/gofun
+#   make sync-gofun    pull guest changes into saxeum/gofun, bump GOFUN_REV
 #   make bootstrap     start host servers + fetch/run rev9 in the guest
 #   make sh C='ls /'   run a command in the guest via the rev9 channel
 #   make 9p-up         export the guest's namespace and mount it (plan9port)
@@ -22,13 +23,15 @@ SRVPORT   ?= 8099
 BIN       := rev9host rev9ctl send9 serial9d serial9 n9p
 GUESTBIN  := rev9
 
-.PHONY: help tools guest gofun clean bootstrap sh 9p-up 9p-down mount umount ab regress regress-case regress-update-baseline regress-selftest qemu
+.PHONY: help tools guest gofun sync-gofun check-gofun-sync clean bootstrap sh 9p-up 9p-down mount umount ab regress regress-case regress-update-baseline regress-selftest qemu
 
 help:
 	@echo 'tools9 -- drive a 9front guest from the host.'
 	@echo '  make tools            build host binaries (rev9host rev9ctl send9 serial9d serial9 n9p)'
 	@echo '  make rev9             cross-build guest rev9 for 9front/amd64 into SRVROOT'
 	@echo '  make gofun            fetch pinned orchat source (GOFUN_REV) into SRVROOT'
+	@echo '  make sync-gofun       pull guest orchat changes into saxeum/gofun, bump GOFUN_REV'
+	@echo '  make check-gofun-sync fail if the served copy / guest / pin disagree'
 	@echo '  make bootstrap        start host servers + fetch/run rev9 in the guest'
 	@echo '  make sh C="ls /"      run one command in the guest via the rev9 channel'
 	@echo '  make 9p-up [D=/] [M=] [P=] [U=]   export+mount the guest namespace (plan9port)'
@@ -61,6 +64,15 @@ rev9: rev9.go
 # Fetch the pinned orchat source from saxeum/gofun (no vendoring).  See GOFUN_REV.
 gofun:
 	SRVROOT=$(SRVROOT) GOFUN_REV_FILE=$(abspath $(CURDIR)/../GOFUN_REV) ./fetch-gofun.sh
+
+# Pull orchat changes made in the guest into saxeum/gofun, push them, bump
+# GOFUN_REV and refresh the served copy.  See tools9/sync-gofun.sh.
+sync-gofun:
+	SRVROOT=$(SRVROOT) GOFUN_REV_FILE=$(abspath $(CURDIR)/../GOFUN_REV) ./sync-gofun.sh
+
+# Guard: the pinned revision, the served copy and the guest build must agree.
+check-gofun-sync:
+	SRVROOT=$(SRVROOT) GOFUN_REV_FILE=$(abspath $(CURDIR)/../GOFUN_REV) ./check-gofun-sync.sh
 
 guest: rev9
 
@@ -96,7 +108,7 @@ ab: rev9ctl
 # --- VM ---
 # --- regress ---
 # Score orchat's Plan 9 correctness against the committed baseline.  Needs a
-# booted guest with the rev9 channel up; see regress/README notes in README.md.
+# booted guest with the rev9 channel up; see the README regression section.
 regress: rev9ctl
 	./regress.sh
 

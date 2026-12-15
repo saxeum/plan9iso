@@ -164,6 +164,47 @@ Run a single case with `-v` to see the reasons.
 Add a case by dropping a `.case` file in `regress/cases/`; the runner and Make
 targets pick it up automatically.  Keep `must_use` short and literal.
 
+
+## Keeping plan9iso and gofun in sync
+
+`orchat` lives in **saxeum/gofun**; plan9iso does not vendor it.  It pins one
+revision in `GOFUN_REV`, `tools9/fetch-gofun.sh` fetches that revision's
+`orchat.go` into `fonts/` (served to the guest on `:8099`), and the guest builds
+and runs it.
+
+    make gofun              # fetch pinned orchat source into SRVROOT
+    make sync-gofun         # pull guest changes into saxeum/gofun, bump the pin
+    make check-gofun-sync   # fail if pin / served copy / guest build disagree
+
+### Editing orchat
+
+You edit orchat **in the guest** (`/usr/glenda/soper/gofun`), where the rev9
+channel and the tooling live.  The guest has *no push credentials* — it can
+`git/pull` from GitHub but not push — so changes come home through the host:
+
+    make sync-gofun
+
+`sync-gofun.sh` exports the guest's new commits with `git/export` over the rev9
+channel, `git am`s them onto a host clone of saxeum/gofun (`$GOFUN_HOST_REPO`,
+default `~/soper/gofun-repo`), pushes, then rewrites `GOFUN_REV` to the **host**
+sha and refreshes `fonts/orchat.go` (the served copy).  `git am` recreates the
+commit, so the host sha — not the guest sha — is the pin.  If the clone already
+has the guest's tip it just moves the pin.  `--no-push` applies and bumps
+locally without pushing.
+
+It prints the line to paste into the plan9iso PR body:
+
+    gofun: saxeum/gofun@<short-sha>
+
+Every plan9iso PR that changes gofun must carry that line, taken from
+`GOFUN_REV`, so the eval is reproducible (see issue #4).
+
+### The freshness guard
+
+`make check-gofun-sync` fails if the served copy does not match the pinned
+revision, or if the guest is running a different source than the served copy.
+A pin that is *revision*-stale but byte-identical is a warning, not a failure —
+content is what matters for the eval.
 ## QEMU / hostfwd reference
 
 The monitor is a unix socket; drive it with `./mon.py`:
@@ -206,6 +247,8 @@ user,id=net0` line in `run-9front.sh`.
     regress/score.py                 scorer (answer + commands)
     regress/baseline.json            committed baseline (per-case + total)
     regress/selftest.sh              fixture test for the scorer
+    sync-gofun.sh                    round-trip guest orchat changes to saxeum/gofun
+    check-gofun-sync.sh              guard the pin / served copy / guest build
     bootstrap.sh                     bring the whole channel up
     ab.sh ab-questions.txt           LLM A/B harness
     run-9front.sh                    launch the VM (serial + monitor + GTK)
