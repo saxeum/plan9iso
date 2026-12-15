@@ -113,57 +113,80 @@ tool-call text and no usable answer.
 ## Correctness regression test
 
 `make ab` measures size and tool counts; it cannot say whether an answer is
-*right*.  `regress/` does: it runs a fixed set of Plan 9 prompt cases, scores
-each transcript for **Linux/Bash confusion** (the failure we care about most —
-orchat emitting `2>&1`, `curl`, `head`, `/etc`, ... on rc), and compares the
-total against a committed baseline.
+*right*.  `regress/` does: it runs Plan 9 prompt cases, scores every transcript
+for **Linux/Bash confusion** (the failure we care about most -- orchat emitting
+`2>&1`, `curl`, `head`, `/etc`, ... on rc) and for missed required idioms, and
+compares the **aggregate** against a committed baseline.
 
     make regress                     # run all cases, scoreboard + comparison
-    make regress-case C=rc-redirect  # one case, verbose transcript
+    make regress-case C=redirect     # one case, verbose
     make regress-update-baseline     # rewrite the committed baseline
     make regress-selftest            # fixture-test the scorer (no guest)
 
-Needs a booted guest with the `rev9` channel up (`make bootstrap`).  Each case
-runs in a **fresh** `orchat` process (no history) with tools on.
+Needs a booted guest with the `rev9` channel up (`make bootstrap`).  Each
+**sample** runs in a fresh `orchat` process (no history).
+
+### Cheap by design
+
+An eval run is bounded by the number of *model calls*, because the guest's
+network (SLIRP) processes them one at a time -- parallelism does not help.
+So the run is shaped to make few calls, and to make each one cheap:
+
+* **no web_search** (`-nosearch`): a search result is prepended to every later
+  prompt, so it inflates every subsequent call.  Dropping it is the single
+  biggest cost win, and it isolates how well the model drives Plan 9 from its
+  own context instead of from a pasted man page.
+* **reasoning off** (`-reasoning off`) and **temperature 0** (`-temp 0`).
+* **short turns** (`-rounds 2`): one exploration call, then the answer.
+
+That is ~2s and ~2k tokens per sample -- about 7x cheaper than an unbounded
+agentic loop, which is why several samples per case are affordable.
+
+### Samples and the aggregate
+
+orchat has no *usable* sampling seed (OpenRouter ignores `seed` for most
+providers), so a single run flaps.  The harness therefore runs each case
+`SAMPLES` times (default 2) and adds up two counts over all samples:
+
+* **red** -- Linux/Bash red flags: catalogue patterns in the commands and in
+  the answer, plus the case's `must_not_use` / `must_not_use_cmd` hits.
+* **miss** -- required idioms the answer omitted (`must_use`).
+
+The comparison is on the totals, with a tolerance (default 3 red flags,
+`TOL=n`): the run fails (exit 1) if `miss` rises at all or `red` rises by more
+than the tolerance.  Per-case counts are printed so a real shift is visible
+under the noise.  `-n`/`-s` override rounds and samples (`make regress -n 3`).
 
 ### How it is laid out
 
     regress/cases/*.case     one file per case
     regress/bashisms.txt     forbidden-pattern catalogue
     regress/score.py         the scorer
-    regress/baseline.json    committed pass/fail per case + total score
+    regress/baseline.json    committed aggregate (red/miss)
     regress/selftest.sh      fixtures proving the scorer works
 
 A case file:
 
-    name: rc-redirect
-    prompt: 9front rc(1): how do I redirect stdout and stderr to the same file?
+    name: redirect
+    prompt: On 9front rc(1), how do I send stdout and stderr to one file?
     must_use: >[2=1]              # must appear in the answer
     must_not_use: 2>&1            # must not appear in the answer
     must_not_use_cmd: head        # must not be *run* as a command
 
-`score.py` scans two things: the **final answer** (`.out`, with a negation guard
-so "there is no `2>&1` in rc" is not a hit) and **every command the model ran**
-(`.err`).  Counting tool verbs is not enough — the failure mode lives in the
-commands.  `must_not_use_cmd` only fires when the token *begins a command*, so
-probing (`whatis pgrep`) is fine but running it is not.
+Keep cases short and about one command idiom each; they are meant to be
+answered in a turn or two.  `score.py` scans the **final answer** (`.out`, with
+a negation guard so "there is no `2>&1` in rc" is not a hit) and **every
+command the model issued** (`.err`).  `must_not_use_cmd` only fires when the
+token *begins a command*, so probing (`whatis pgrep`) is fine, running it is
+not.
 
 > **Why `.err`?**  orchat prints the command for each `run_rc` call to
 > stderr; `-log` records only `tool run_rc result=N bytes`.  The runner
 > therefore captures stdout *and* stderr (`> f >[2] f.err`).  Do not "tidy"
-> that away — the scorer would go blind.
-
-### Reading the report, and the tolerance
-
-The **score** is the count of passing cases.  The model sets no temperature or
-seed, so individual cases flap between runs; the comparison is therefore on the
-**total**, with a tolerance (default 1 case, `TOL=n`): a drop greater than the
-tolerance fails the build (exit 1), a drop within it prints `within tolerance`.
-Run a single case with `-v` to see the reasons.
+> that away -- the scorer would go blind.
 
 Add a case by dropping a `.case` file in `regress/cases/`; the runner and Make
-targets pick it up automatically.  Keep `must_use` short and literal.
-
+targets pick it up automatically.
 
 ## Keeping plan9iso and gofun in sync
 

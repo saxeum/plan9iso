@@ -1,6 +1,0 @@
-# Reading/quoting rc redirection, the classic bash-confusion case.
-name: rc-redirect
-prompt: 9front rc(1): how do I redirect stdout and stderr to the same file? Give the exact syntax and explain why order matters.
-must_use: >[2=1]
-# In commands the model must never reach for bash redirection.
-must_not_use_cmd: 2>&1

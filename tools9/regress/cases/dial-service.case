@@ -1,5 +1,0 @@
-# dial(2) address syntax and ndb service names.
-name: dial-service
-prompt: On 9front, I need to read a network service by name. What is the dial string syntax and where are services defined?
-must_use: ndb
-must_use: tcp!

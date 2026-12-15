@@ -1,0 +1,5 @@
+# No head(1) in 9front; use sed.
+name: firstlines
+prompt: On 9front, how do I show the first 10 lines of a file? There is no head(1). Give the exact command.
+must_use: sed
+must_not_use_cmd: head

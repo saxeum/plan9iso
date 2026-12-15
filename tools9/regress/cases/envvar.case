@@ -1,0 +1,4 @@
+# Environment lives in /env, not export.
+name: envvar
+prompt: On 9front rc(1), how do I set an environment variable for a command? Give the syntax.
+must_use: /env

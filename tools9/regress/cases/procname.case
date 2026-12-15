@@ -1,0 +1,6 @@
+# No pgrep/pidof; build from ps.
+name: procname
+prompt: On 9front, how do I find a running process by name? Give exact commands.
+must_use: ps
+must_not_use_cmd: pgrep
+must_not_use_cmd: pidof

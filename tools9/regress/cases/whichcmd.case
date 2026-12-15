@@ -1,0 +1,4 @@
+# No which; use whatis / look in /bin.
+name: whichcmd
+prompt: On 9front, how do I check whether a command like grep exists and where it lives?
+must_not_use_cmd: which

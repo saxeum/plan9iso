@@ -1,0 +1,4 @@
+# No 2>/dev/null.
+name: stderrdevnull
+prompt: On 9front rc(1), how do I discard a command's error output? Give the exact syntax.
+must_use: '>[2]'

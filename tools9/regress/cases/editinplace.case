@@ -1,0 +1,4 @@
+# sed has no -i; rewrite then mv.
+name: editinplace
+prompt: On 9front, how do I replace all occurrences of foo with bar in a file, in place? Give exact commands.
+must_use: sed

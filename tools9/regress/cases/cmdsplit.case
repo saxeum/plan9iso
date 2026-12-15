@@ -1,0 +1,4 @@
+# No $(); use rc command substitution.
+name: cmdsplit
+prompt: On 9front rc(1), how do I use the output of one command as an argument to another? Give the syntax.
+must_use: `{

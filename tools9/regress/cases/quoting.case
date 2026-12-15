@@ -1,0 +1,4 @@
+# rc: single quotes are the only literal quote.
+name: quoting
+prompt: In 9front rc(1), how do I quote a string with spaces and a dollar sign so neither is interpreted? Example.
+must_use: '
