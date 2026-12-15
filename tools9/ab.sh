@@ -52,7 +52,7 @@ while IFS= read -r q; do
 	n=$((n + 1))
 	# strip single quotes (rc quoting); good enough for our questions
 	esc=$(printf '%s' "$q" | tr -d "'")
-	"$CTL" "> $OUTDIR/q$n echo '"'"'$esc'"'"'" >/dev/null
+	"$CTL" "> $OUTDIR/q$n echo '$esc'" >/dev/null
 done <"$QLIST"
 
 run() { # run <label> <infile> <extra orchat flags...>
