@@ -140,3 +140,58 @@ if(grep -s '/tmp/pr05/x.dat' /tmp/05_perfile.session.out)
 if not
 	echo MISSING^' 05_perfile /tmp/pr05/x.dat'
 
+# ---- program: 06_mk_build ----
+echo '=== 06_mk_build ==='
+{
+	mkdir -p /tmp/pr06
+	echo 'all: a.out b.out' >/tmp/pr06/mkfile
+	echo '	echo built all' >>/tmp/pr06/mkfile
+	echo 'a.out:' >>/tmp/pr06/mkfile
+	echo '	echo aaa > a.out' >>/tmp/pr06/mkfile
+	echo 'b.out:' >>/tmp/pr06/mkfile
+	echo '	echo bbb > b.out' >>/tmp/pr06/mkfile
+	cd /tmp/pr06
+	mk >/tmp/pr06/build.log
+	test -f /tmp/pr06/a.out && echo build-ok >/tmp/pr06/status.txt || echo build-failed >/tmp/pr06/status.txt
+	cat /tmp/pr06/status.txt
+	cat /tmp/pr06/a.out /tmp/pr06/b.out
+} > /tmp/06_mk_build.session.out
+cat /tmp/06_mk_build.session.out
+if(grep -s 'build-ok' /tmp/06_mk_build.session.out)
+	echo OK^' 06_mk_build build-ok'
+if not
+	echo MISSING^' 06_mk_build build-ok'
+if(grep -s 'aaa' /tmp/06_mk_build.session.out)
+	echo OK^' 06_mk_build aaa'
+if not
+	echo MISSING^' 06_mk_build aaa'
+if(grep -s 'bbb' /tmp/06_mk_build.session.out)
+	echo OK^' 06_mk_build bbb'
+if not
+	echo MISSING^' 06_mk_build bbb'
+
+# ---- program: 07_verify_or_fix ----
+echo '=== 07_verify_or_fix ==='
+{
+	mkdir -p /tmp/pr07
+	echo 'b 2' >/tmp/pr07/items.txt
+	echo 'a 3' >>/tmp/pr07/items.txt
+	echo 'c 1' >>/tmp/pr07/items.txt
+	sort /tmp/pr07/items.txt | tr a-z A-Z | tee /tmp/pr07/sorted.txt
+	sort /tmp/pr07/items.txt | tr a-z A-Z >/tmp/pr07/golden.txt
+	cmp -s /tmp/pr07/sorted.txt /tmp/pr07/golden.txt && echo match >/tmp/pr07/verdict.txt || echo differ >/tmp/pr07/verdict.txt
+	cat /tmp/pr07/verdict.txt
+	c=`{sort /tmp/pr07/items.txt | awk 'END{print NR}'}
+	echo 'count='^$"c >/tmp/pr07/line1.txt
+	cat /tmp/pr07/line1.txt
+} > /tmp/07_verify_or_fix.session.out
+cat /tmp/07_verify_or_fix.session.out
+if(grep -s 'match' /tmp/07_verify_or_fix.session.out)
+	echo OK^' 07_verify_or_fix match'
+if not
+	echo MISSING^' 07_verify_or_fix match'
+if(grep -s 'count=3' /tmp/07_verify_or_fix.session.out)
+	echo OK^' 07_verify_or_fix count=3'
+if not
+	echo MISSING^' 07_verify_or_fix count=3'
+

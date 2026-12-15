@@ -85,6 +85,8 @@ note_constructs() {
 	case "$s" in *'$'*)    note "var-expand";; esac
 	case "$s" in [A-Za-z_]*"="*) note "var-assign";; esac
 	case "$s" in *"&")     note background;; esac
+	case "$s" in while*|until*) note while-loop;; esac
+	case "$s" in for*|"do "*) note for-loop;; esac
 }
 
 # ---- walk the program -----------------------------------------------------
@@ -127,6 +129,8 @@ while IFS= read -r line; do
 			rephrase=${rec#BASH}
 			rephrase=${rephrase# }
 			printf '     RECOVER (rephrase): %s\n' "$rephrase"
+			note_constructs "$rephrase"
+			note "if-recovered"
 			rrc=$("$posixrc" "$rephrase" 2>&1) || { printf '       rephrase also refused: %s\n' "$rrc"; }
 			printf '       RC: %s\n' "$(printf '%s' "$rrc" | tr '\n' ';')"
 			printf '%s\n' "$rrc" >> "$assembled"
@@ -137,6 +141,7 @@ while IFS= read -r line; do
 			native=${rec#RC}
 			native=${native# }
 			printf '     RECOVER (native rc, BYPASS): %s\n' "$native"
+			note "control-flow-native-rc"
 			printf '%s\n' "$native" >> "$assembled"
 			nrecover=$((nrecover+1)); nbypass=$((nbypass+1))
 			printf '%s\n' "$step" >> "$work/.skip"
