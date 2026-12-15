@@ -112,6 +112,14 @@ here-strings, process substitution, brace expansion, parameter operators
 - **`X=new cmd $X`** — a prefix assignment whose name is *also read* in the
   same command.  bash expands the arguments first (old `$X`), rc assigns first
   (new `$X`); split into two statements.
+- **array literals, `a=(x y)`** — rc has no list-literal assignment; ignoring
+  the `Assign.Array` field used to emit `a=''` and silently drop the elements.
+
+The *complete, checkable* list is [`COVERAGE.md`](COVERAGE.md): every
+`mvdan.cc/sh` syntax node type classified **mapped / refused / not-applicable**
+with a witness, enforced by `internal/coverage/coverage_test.go`.  Regenerate
+with `go run ./cmd/coverage-gen`.  When that test passes, "the translator is
+done" is a finite claim — unlike a corpus, which never terminates.
 
 ## Regression corpora
 
