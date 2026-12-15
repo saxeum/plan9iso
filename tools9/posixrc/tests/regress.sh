@@ -19,8 +19,10 @@ echo
 echo "== flexdiff.sh (behaviour, main corpus) =="
 ./tests/flexdiff.sh | tail -1 || fail=1
 echo
-echo "== flexdiff.sh (behaviour, flex2 corpus) =="
-./tests/flexdiff.sh "" tests/flex2.corpus | tail -1 || fail=1
+echo "== flexdiff.sh (behaviour, flex2..5 corpora) =="
+for n in 2 3 4 5; do
+	./tests/flexdiff.sh "" "tests/flex$n.corpus" | tail -1 || fail=1
+done
 echo
 [ "$fail" = 0 ] && echo "ALL OK" || echo "FAILURES -- see above"
 exit "$fail"

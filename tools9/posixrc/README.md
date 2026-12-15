@@ -158,6 +158,9 @@ Notable rc facts the oracle pinned down (each caught a real bug or would have):
 - `#` starts a comment in rc (so marker lines must not begin with it).
 - an **empty block `{}`** is a syntax error.
 - `$status` is empty on success, a wait message on failure — not a number.
+- a rewritten negated glob echoes with `~`: when `[!a]` matches *nothing*, bash
+  prints the pattern as typed (`[!a]`) and rc prints the rewritten form
+  (`[~a]`).  Inherent to the rewrite; the *matched* set is identical.
 - a **pipeline's `$status` is a list** of every component's, not just the last
   command's: `a | b` leaves `$status` = (`$a`'s status `$b`'s status), so
   `false | true` is *non*-null in rc though bash's `$?` is 0.  Inherent to rc;
