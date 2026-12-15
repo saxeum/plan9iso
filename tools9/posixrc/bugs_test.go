@@ -18,8 +18,8 @@ func TestSemanticBugs(t *testing.T) {
 		{"esc-space", `echo a\ b`, "echo 'a b'"},
 		{"esc-star", `echo \*`, "echo '*'"},
 		{"esc-semicolon", `echo a\;b`, "echo 'a;b'"},
-		{"esc-in-dquote-literal", `echo "a\tb"`, `echo a\tb`}, // \t literal in ""
-		{"esc-in-dquote-dollar", `echo "a\$x"`, `echo 'a$x'`}, // \$ is literal $
+		{"esc-in-dquote-literal", `echo "a\tb"`, `echo 'a\tb'`}, // \t literal in ""; quoted as \ is rc special
+		{"esc-in-dquote-dollar", `echo "a\$x"`, `echo 'a$x'`},   // \$ is literal $
 
 		// special parameters (were wrong or a syntax error)
 		{"argc", "echo $#", "echo $#*"}, // bash $# == rc $#*
@@ -70,6 +70,11 @@ func TestSemanticBugs(t *testing.T) {
 		// (a bare $* would distribute or die "null list in concatenation").
 		{"at-concat", "echo x$@y", `echo x^$"*^y`},
 		{"star-concat", "echo x$*y", `echo x^$"*^y`},
+
+		// a trailing backslash is rc's line-continuation; quote it.
+		{"trailing-backslash", `echo \`, `echo '\'`},
+		{"backslash-quoted", `echo "a\tb"`, `echo 'a\tb'`},
+		{"prefix-assign-plain", "X=1 echo hi", "X=1 echo hi"}, // no readback: fine
 	}
 	for _, c := range cases {
 		got, err := Translate(c.in)

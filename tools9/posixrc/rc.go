@@ -158,6 +158,12 @@ func (e *emitter) call(b *strings.Builder, c *syntax.CallExpr) error {
 		}
 		return nil
 	}
+	// bash's `read v` reads a stdin line into $v; Plan 9's `read` is a
+	// different program (it prints file heads).  Emitting `read v` would run
+	// the wrong command, so refuse.
+	if len(c.Args) >= 1 && bareWord(c.Args[0]) == "read" {
+		return &Refusal{Reason: "`read` (bash's stdin read) has no rc equivalent; Plan 9 `read` is a different command", At: "read"}
+	}
 	// rc has no `unset` builtin; the idiom is `NAME=()`, which empties the
 	// variable (and, if it was exported, removes it from the environment).
 	// Only rewrite when *every* operand is a bare name -- else leave it and
@@ -182,6 +188,21 @@ func (e *emitter) call(b *strings.Builder, c *syntax.CallExpr) error {
 				b.WriteString("=()")
 			}
 			return nil
+		}
+	}
+	// A prefix assignment (`X=new cmd`) is applied to the command's
+	// environment.  bash expands the *arguments* first, so `X=new echo $X`
+	// prints the old $X; rc assigns first, so it prints "new".  Where the
+	// assigned name is also read in the args the two differ -- refuse.
+	if len(c.Assigns) > 0 {
+		names := map[string]bool{}
+		for _, a := range c.Assigns {
+			names[a.Name.Value] = true
+		}
+		for _, w := range c.Args {
+			if wordRefs(w, names) {
+				return &Refusal{Reason: "a prefix assignment read in the same command (`X=new cmd $X`) expands differently in rc; use two statements", At: "VAR=... cmd"}
+			}
 		}
 	}
 	// Assignments: `VAR=val cmd` -> rc `VAR=val cmd` (bare `=` is rc's assign).
@@ -682,4 +703,22 @@ func hasBraceExpansion(s string) bool {
 		}
 	}
 	return false
+}
+
+// wordRefs reports whether a word expands any of the given variable names
+// ($X, ${X}, or "$X").  Used to detect a prefix assignment whose name is also
+// read in the same command -- where bash and rc disagree on the value.
+func wordRefs(w *syntax.Word, names map[string]bool) bool {
+	if w == nil {
+		return false
+	}
+	found := false
+	syntax.Walk(w, func(n syntax.Node) bool {
+		if pe, ok := n.(*syntax.ParamExp); ok && names[pe.Param.Value] {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
 }

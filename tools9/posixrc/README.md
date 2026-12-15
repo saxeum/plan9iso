@@ -91,6 +91,8 @@ or the `:8099` server is down.
 - `$@`/`$*` joined to text (`x$@y`) → `x^$"*^y` (same one-string rule; a bare
   `$*` would distribute or die "null list in concatenation")
 - concatenation: bash adjacency → rc free caret `^`
+- a trailing `\` is quoted: rc reads a bare backslash as its escape and, at
+  end of line, as line-continuation (so `echo \` would swallow the newline)
 
 ## What it refuses (by design)
 
@@ -104,6 +106,12 @@ here-strings, process substitution, brace expansion, parameter operators
   bash gives `ab cd`, and `"$(ls)"` would split where bash keeps newlines —
   rc cannot express either, so both are refused.  A plain, unquoted, whole-word
   `$(cmd)` → `` `{cmd} `` is fine.
+- **`read v`** — bash reads a stdin line into `$v`; Plan 9's `read` is a
+  different program (it prints file heads), so the same spelling runs the wrong
+  thing.
+- **`X=new cmd $X`** — a prefix assignment whose name is *also read* in the
+  same command.  bash expands the arguments first (old `$X`), rc assigns first
+  (new `$X`); split into two statements.
 
 ## Regression corpora
 

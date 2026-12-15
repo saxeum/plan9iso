@@ -3,9 +3,14 @@ package posixrc
 import "strings"
 
 // rc specials needing a quote when they appear in a word (rc(1) "Arguments
-// and Variables"): a blank, tab, newline, or # ; & | ^ $ ` ' { } ( ) < >
-// (the lexer also treats " and ! specially).  We quote conservatively.
-const rcSpecials = "#;&|^$`'{}()<> \t\n*?["
+// and Variables"): a blank, tab, newline, backslash, or one of
+//
+//	# ; & | ^ $ ` ' { } ( ) < >
+//
+// (the lexer also treats " and ! specially).  A backslash is rc's escape
+// and line-continuation: a bare trailing one swallows the newline, so
+// `echo \` (bash's literal backslash) must be quoted.  We quote conservatively.
+const rcSpecials = "#;&|^$`'{}()<> \\\t\n*?["
 
 // rc glob metacharacters: a *word* containing any of * ? [ is a file pattern.
 // These are the only characters rc treats as globs.

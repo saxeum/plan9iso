@@ -55,6 +55,8 @@ func TestRefusals(t *testing.T) {
 		"echo ~user",
 		`echo "a$(date) b"`,
 		`echo "$(echo x)"`, // cmdsubst inside "..." is one string, rc cannot
+		"read x",
+		"X=1 echo $X", // prefix assign read in the same command
 	}
 	for _, in := range refused {
 		_, err := Translate(in)
