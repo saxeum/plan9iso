@@ -1,0 +1,14 @@
+# 02 -- pipelines and text processing, effects verified by more rc.
+rm -rf /tmp/s2
+mkdir -p /tmp/s2
+echo one > /tmp/s2/a
+echo two > /tmp/s2/b
+echo three > /tmp/s2/c
+# count the files, and glue their names with a pipeline
+n=`{ls /tmp/s2 | wc -l}
+names=`{ls /tmp/s2 | sort | tr '\n' ' '}
+if (~ $n 3)
+	echo PASS-count=$n
+if not
+	echo FAIL-count=$n
+echo names=$names

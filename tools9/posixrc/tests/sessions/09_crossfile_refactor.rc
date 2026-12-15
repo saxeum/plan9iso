@@ -1,0 +1,20 @@
+# 09 -- cross-file refactor: rename a function in every source file with sam's
+# X command, then verify no stale occurrence remains anywhere.  More complex
+# than 04: many files, one edit applied across all, checked by grep.
+rm -rf /tmp/s9
+mkdir -p /tmp/s9
+echo 'func oldname(x int) int { return x }' > /tmp/s9/a.go
+echo 'func call() int { return oldname(1) }'  > /tmp/s9/b.go
+echo 'var f = oldname'                        > /tmp/s9/c.go
+echo 'unrelated line'                         > /tmp/s9/d.go
+printf 'X ,s/oldname/newname/g\nX w\nq\n' | sam -d /tmp/s9/*.go
+stale=`{grep -l oldname /tmp/s9/*.go >[2]/dev/null}
+if (~ $stale '')
+	echo PASS-no-stale
+if not
+	echo FAIL-stale: $stale
+got=`{grep -l newname /tmp/s9/a.go /tmp/s9/b.go /tmp/s9/c.go | wc -l}
+if (~ $got 3)
+	echo PASS-renamed-3
+if not
+	echo FAIL-renamed-count: $got

@@ -1,0 +1,37 @@
+# 11 -- a real edit-and-test loop: a Go package with a bug, fixed *in the
+# source with sam*, then built and its test run to prove the fix.  Complex:
+# a real toolchain in the loop.
+rm -rf /tmp/s11
+mkdir -p /tmp/s11
+{
+	echo 'package main'
+	echo ''
+	echo 'func Add(a, b int) int {'
+	echo '	return a - b'
+	echo '}'
+} > /tmp/s11/add.go
+{
+	echo 'package main'
+	echo ''
+	echo 'import "testing"'
+	echo ''
+	echo 'func TestAdd(t *testing.T) {'
+	echo '	if Add(2, 3) != 5 {'
+	echo '		t.Fatalf("broken: got %d", Add(2,3))'
+	echo '	}'
+	echo '}'
+} > /tmp/s11/add_test.go
+cd /tmp/s11
+go mod init s11 > /tmp/s11/mod.txt >[2=1]
+pretest=FAIL
+if (go test ./... > /tmp/s11/before.txt >[2=1])
+	pretest=PASS
+printf '/return a - b/c/\treturn a + b\nw /tmp/s11/add.go\nq\n' | sam -d /tmp/s11/add.go
+posttest=FAIL
+if (go test ./... > /tmp/s11/after.txt >[2=1])
+	posttest=PASS
+if (~ $pretest FAIL && ~ $posttest PASS)
+	echo PASS-fixed
+if not
+	echo FAIL before=$pretest after=$posttest
+	cat /tmp/s11/after.txt

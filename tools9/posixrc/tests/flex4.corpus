@@ -1,0 +1,33 @@
+echo hi
+echo a b   c
+echo "a  b"
+echo a"b"c
+echo 'a'"b"'c'
+echo \\
+echo a\\b
+echo "a\\b"
+echo "\$x"
+echo "\`x\`"
+echo $HOME
+echo ${HOME}
+echo "${HOME}x"
+cd /tmp; pwd
+echo one > a; echo two >> a; cat a
+echo x > a > b
+echo x 3> a
+cmd 2>&1 1>&2
+echo a | cat | cat
+echo "$((1+2))"
+export X=1
+X=1 Y=2 echo $X
+echo ${x:?}
+read x
+echo a#b
+echo '#'
+echo "a,b"
+printf '%d\n' 42
+echo `echo nested`
+echo $(echo $(echo deep))
+! true
+echo a && echo b && echo c
+echo "unmatched

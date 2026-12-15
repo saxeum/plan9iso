@@ -1,0 +1,15 @@
+# 07 -- BOTH loops: a POSIX command translated to rc (mode 1), the rc run here
+# (mode 2), the result verified by more rc.  Driven by tests/run_both.sh, which
+# writes the translation to /tmp/gen.rc first; standalone, make a trivial one.
+if (test -f /tmp/gen.rc) {
+	echo USING `{cat /tmp/gen.rc}
+}
+if not {
+	echo 'echo dual-loop-value > /tmp/gen.out' > /tmp/gen.rc
+}
+rm -f /tmp/gen.out
+rc /tmp/gen.rc
+if (~ `{cat /tmp/gen.out} dual-loop-value)
+	echo PASS-dual
+if not
+	echo FAIL-dual: `{cat /tmp/gen.out}

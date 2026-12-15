@@ -1,0 +1,25 @@
+echo *.go
+echo ?.go
+echo [ab].go
+echo [!a].go
+echo *.txt
+echo sub/*.go
+echo ./a.go
+echo a.go a.go
+ls *.go *.txt
+echo */*.go
+echo "*.go"
+echo '*.go'
+echo *none*
+echo pre*.go
+cat < a.go
+cat a.go > copy.txt
+wc -l < a.go
+echo x | cat > out
+grep -l x *.go
+for f in *.go; do echo $f; done
+echo a{b,c}
+echo $((1 + 2))
+sort a.go b.go c.txt
+tr a-z A-Z < a.go
+echo done

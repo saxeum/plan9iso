@@ -1,0 +1,28 @@
+A=1; B=2; echo $A $B
+x=5; echo $(($x+1))
+echo start; cat f | sort > out.txt; echo done
+echo a b c | tr ' ' '\n' | sort | uniq
+if [ -f f ]; then echo yes; fi
+grep foo f 2>&1 | tee log
+echo "$x" "${x}" '$x'
+cd /tmp && ls && echo ok
+echo one && echo two || echo three
+f() { echo hi; }
+for i in 1 2; do echo $i; done
+while read l; do echo $l; done < f
+cmd > out 2> err < in
+echo a | xargs echo
+: > empty
+echo ${x}0 ${x}1
+printf '%s\n' a b c | wc -l
+echo "a b" 'c d'
+test -f f && echo present
+[ -d . ] && echo dir
+echo $(( 3 * 4 ))
+x=$(echo hi); echo $x
+echo "nested $(echo $(echo deep))"
+echo a$'\t'b
+echo {a,b}{c,d}
+echo {1..5}
+ls f f2 | sort -u
+echo done > /dev/null 2>&1

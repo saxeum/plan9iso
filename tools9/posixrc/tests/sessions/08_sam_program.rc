@@ -1,0 +1,22 @@
+# 08 -- write a program with sam, build and run it, verify the output.
+# nb: rc has no `else` -- only `if` and `if not`.
+rm -rf /tmp/s8
+mkdir -p /tmp/s8
+{
+	echo 'package main'
+	echo 'import "fmt"'
+	echo 'func main() { fmt.Println("SAM-GO-OK") }'
+} > /tmp/s8/main.go
+printf '/SAM-GO-OK/c/EDITED-BY-SAM\nw /tmp/s8/main.go\nq\n' | sam -d /tmp/s8/main.go
+out=no-build
+if (test -x /usr/bin/go) {
+	cd /tmp/s8
+	go build -o prog main.go
+	out=`{./prog}
+}
+cd /tmp/s8
+out=`{./prog}
+if (~ $out EDITED-BY-SAM)
+	echo PASS-program
+if not
+	echo FAIL-program: $out

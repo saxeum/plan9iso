@@ -1,0 +1,4 @@
+# a sam command script (sam -d reads these): find a line, change it, save.
+/hello/c/greetings
+w /tmp/s1.txt
+q

@@ -1,0 +1,3 @@
+/tmp/l4c/assert_alpha.txt|alpha read 1 line
+/tmp/l4c/assert_beta.txt|beta done
+/tmp/l4c/assert_gamma.txt|gamma saw alpha-payload

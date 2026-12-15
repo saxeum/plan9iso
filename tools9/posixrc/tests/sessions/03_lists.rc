@@ -1,0 +1,11 @@
+# 03 -- rc list variables, for(..), and pattern matching.
+# nb: rc spells it `for(name in list)`; rc has no $(( )), so counting is by
+# list length ($#name) rather than a counter loop.
+files=(alpha beta gamma)
+for(f in $files)
+	echo saw $f
+echo count=$#files expected=3
+if (~ $#files 3)
+	echo PASS-count
+if not
+	echo FAIL-count=$#files

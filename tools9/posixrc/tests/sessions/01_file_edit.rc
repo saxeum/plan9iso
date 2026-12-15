@@ -1,0 +1,12 @@
+# 01 -- create a file, edit it with sam, verify with more rc.
+# Mode-2 test: rc runs for real in the 9term; effects checked by more rc.
+echo 'hello world' > /tmp/s1.txt
+
+# sam reads its command script on stdin: change the first word, save.
+printf '/hello/c/greetings\nw /tmp/s1.txt\nq\n' | sam -d /tmp/s1.txt
+
+# verify with more rc
+if (~ `{sed 1q /tmp/s1.txt} 'greetings world')
+	echo PASS
+if not
+	echo FAIL: got `{cat /tmp/s1.txt}
