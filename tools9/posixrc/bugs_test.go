@@ -30,7 +30,7 @@ func TestSemanticBugs(t *testing.T) {
 		// null-safe concatenation (rc $x^y dies when x is empty; $"x does not)
 		{"concat-param", "echo ${x}.c", `echo $"x^.c`},
 		{"concat-prefix", "echo pre${x}post", `echo pre^$"x^post`},
-		{"concat-in-dquote", `echo "x=${y}.c"`, `echo x=^$"y^.c`},
+		{"concat-in-dquote", `echo "x=${y}.c"`, `echo 'x='^$"y^.c`},
 		{"bare-param-plain", "echo $x", "echo $x"}, // no ^ => no need for $"
 
 		// tilde: bash expands, rc does not; use rc's $home

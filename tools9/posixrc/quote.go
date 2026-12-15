@@ -9,8 +9,10 @@ import "strings"
 //
 // (the lexer also treats " and ! specially).  A backslash is rc's escape
 // and line-continuation: a bare trailing one swallows the newline, so
-// `echo \` (bash's literal backslash) must be quoted.  We quote conservatively.
-const rcSpecials = "#;&|^$`'{}()<> \\\t\n*?["
+// `echo \` (bash's literal backslash) must be quoted.  A bare `=` in a word
+// is the assignment operator to *real* 9front rc (`echo a=b` is "token '='" --
+// plan9port rc tolerates it, so the host oracle misses it); quote it too.
+const rcSpecials = "#;&|^$`'{}()<> =\\\t\n*?["
 
 // rc glob metacharacters: a *word* containing any of * ? [ is a file pattern.
 // These are the only characters rc treats as globs.

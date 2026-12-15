@@ -21,7 +21,7 @@ func TestTranslate(t *testing.T) {
 		{"sleep 5 &", "sleep 5 &"},
 		{"echo hi", "echo hi"},
 		{`echo "hello world"`, "echo 'hello world'"},
-		{`echo "x=${y}.c"`, "echo x=^$\"y^.c"},
+		{`echo "x=${y}.c"`, "echo 'x='^$\"y^.c"},
 		{`echo "a "$x`, "echo 'a '^$\"x"},
 	}
 	for _, c := range cases {
