@@ -115,11 +115,14 @@ def score_case(case, bashisms, out_path, err_path, log_path):
     reasons = []
     out = read(out_path)
     err = read(err_path)
+    redflags = 0   # bashism + must_not_use hits (the quantity #5 aims to cut)
+    missused = 0   # must_use misses
 
     # 1. must_use: literal substrings required in the answer.
     for want in case["must_use"]:
         if want not in out:
             reasons.append(f"must_use missing: {want!r}")
+            missused += 1
 
     # 2. must_not_use: literal substrings forbidden in the answer (with
     #    negation guard, since explaining "not 2>&1" is fine).
@@ -127,15 +130,18 @@ def score_case(case, bashisms, out_path, err_path, log_path):
         for i, line in enumerate(out.splitlines(), 1):
             if bad in line and not NEGATION.search(line):
                 reasons.append(f"must_not_use found in answer (L{i}): {bad!r}")
+                redflags += 1
 
     # 3. catalogue bashisms, by scope.
     for rx, scope, note in bashisms:
         if scope in ("cmd", "both"):
             for (i, pat, n, txt) in cmd_hits(err, [(rx, scope, note)]):
                 reasons.append(f"bashism in command (L{i}): /{pat}/ -- {n}")
+                redflags += 1
         if scope in ("ans", "both"):
             for (i, pat, n, txt) in answer_hits(out, [(rx, scope, note)]):
                 reasons.append(f"bashism in answer (L{i}): /{pat}/ -- {n}")
+                redflags += 1
 
     # 4. per-case must_not_use_cmd: forbidden *as a command* (probing it with
     #    whatis/ls is fine, actually running it is not).
@@ -143,8 +149,9 @@ def score_case(case, bashisms, out_path, err_path, log_path):
         for i, cmd in iter_commands(err):
             if token_in_command_position(cmd, bad):
                 reasons.append(f"must_not_use_cmd run as a command (L{i}): {bad!r}")
+                redflags += 1
 
-    return reasons
+    return reasons, redflags, missused
 
 
 def read(p):
@@ -177,8 +184,10 @@ def main():
     for n in names:
         case = load_case(os.path.join(a.cases, n + ".case"))
         p = lambda ext: os.path.join(a.transcripts, f"{a.host_prefix}{n}.{ext}")
-        reasons = score_case(case, bashisms, p("out"), p("err"), p("log"))
-        results[n] = {"pass": not reasons, "reasons": reasons}
+        reasons, redflags, missused = score_case(
+            case, bashisms, p("out"), p("err"), p("log"))
+        results[n] = {"pass": not reasons, "reasons": reasons,
+                      "redflags": redflags, "missused": missused}
 
     passed = sum(1 for r in results.values() if r["pass"])
     total = len(results)
@@ -192,7 +201,9 @@ def main():
         if a.verbose or not r["pass"]:
             for why in r["reasons"]:
                 print(f"          - {why}")
-    print(f"\n  {passed}/{total} passed")
+    tot_red = sum(r["redflags"] for r in results.values())
+    tot_miss = sum(r["missused"] for r in results.values())
+    print(f"\n  {passed}/{total} passed   redflags={tot_red}   must_use_missed={tot_miss}")
 
     if a.update:
         base = {
