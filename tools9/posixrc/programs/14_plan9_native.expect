@@ -1,0 +1,6 @@
+bash-way pid=
+bash-way: NO /proc/self on 9front
+native pid=
+nproc=
+status-lines=1
+native: proc dir exists

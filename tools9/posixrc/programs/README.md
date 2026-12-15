@@ -98,16 +98,26 @@ The guest also lacks `printf`, `cut`, `head` — programs stick to tools 9front
 actually ships (`echo`, `cat`, `grep`, `sort`, `uniq`, `tee`, `awk`, `sed`,
 `sam`, `mk`, `tbl`, `troff`, `cmp`, `wc`).
 
-## Scorecard (guest, 7 programs)
+## Scorecard (guest, 14 programs)
 
 | axis | result |
 |------|--------|
-| 1 ran correctly | 7 / 7 |
-| 2 refusals / recovered | 7 / 7 (6 rephrase, 1 native-rc bypass) |
-| 3 distinct constructs crossed | 14 |
-| 4 translator bypasses | 1 |
+| 1 ran correctly | 14 / 14 |
+| 2 refusals / recovered | 17 / 17 |
+| 3 distinct constructs crossed | 15 |
+| 4 translator bypasses | 5 |
+| 5 plan-divergences (right fibers, wrong base) | 5 |
 
-The one bypass (05_perfile) is a per-file loop each of whose iterations has its
-own redirect target — no rephrase expresses that, so native rc is the honest
-answer.  The other six refusals were rephrased into the subset, keeping the
-translator in the loop.
+Read the numbers per tier, not as a single "better is lower" score:
+
+- **Bypasses (axis 4)** cluster on the programs whose *construct* is outside the
+  subset — 05's per-file loop and 13's `( )`/`{ }` grouping.  There the honest
+  recovery is native rc; a low bypass count on those would mean the test dodged
+  the point.
+- **Divergences (axis 5)** cluster on Tier A and C — state across the seam and
+  the Linux-shaped plan.  A program can be *fully green* (every command ran) and
+  still carry a divergence, which is the whole finding.
+
+A `.guestonly` marker next to a program means the live 9term (host plan9port rc)
+must not self-check it: its point is that `/proc` and `/env` differ on 9front.
+It still runs in the session, for the record, with a note.

@@ -44,8 +44,14 @@ for p in "$top"/programs/*.bash; do
 	done < "$p"
 	echo "} > $cap"
 	echo "cat $cap"
-	# self-check: grep each expected line out of the captured output
-	if [ -f "${p%.bash}.expect" ]; then
+	# self-check: grep each expected line out of the captured output.
+	# A program marked guest-only (a sibling .guestonly file) is run for the
+	# record but NOT self-checked: the live 9term runs host plan9port rc, whose
+	# /proc and /env differ from 9front's, and that divergence is exactly what
+	# such a program demonstrates (Tier C).
+	if [ -f "${p%.bash}.guestonly" ]; then
+		echo "echo 'note: $name is guest-only; not self-checked here (the 9term runs host rc)'"
+	elif [ -f "${p%.bash}.expect" ]; then
 		while IFS= read -r want; do
 			[ -n "$want" ] || continue
 			echo "if(grep -s $(rcq "$want") $cap)"

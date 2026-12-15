@@ -413,3 +413,27 @@ if(grep -s 'hi' /tmp/13_group_subshell.session.out)
 if not
 	echo MISSING^' 13_group_subshell hi'
 
+# ---- program: 14_plan9_native ----
+echo '=== 14_plan9_native ==='
+{
+	mkdir -p /tmp/pr14
+	pid=$pid
+	echo $"pid >/tmp/pr14/pid.txt
+	gotpid=`{cat /tmp/pr14/pid.txt}
+	echo 'bash-way pid='^$"gotpid
+	test -f /proc/self/status && echo 'bash-way: status exists' >/tmp/pr14/bashway.txt || echo 'bash-way: NO /proc/self on 9front' >/tmp/pr14/bashway.txt
+	cat /tmp/pr14/bashway.txt
+	myid=`{cat /env/pid}
+	echo 'native pid='^$"myid
+	cat /env/NPROC >/tmp/pr14/nproc.txt
+	np=`{cat /tmp/pr14/nproc.txt}
+	echo 'nproc='^$"np
+	cat /proc/^$"myid^/status >/tmp/pr14/status.txt
+	grep -c . /tmp/pr14/status.txt >/tmp/pr14/statuslines.txt
+	lines=`{cat /tmp/pr14/statuslines.txt}
+	echo 'status-lines='^$"lines
+	test -d /proc/^$"myid && echo 'native: proc dir exists'
+} > /tmp/14_plan9_native.session.out
+cat /tmp/14_plan9_native.session.out
+echo 'note: 14_plan9_native is guest-only; not self-checked here (the 9term runs host rc)'
+
