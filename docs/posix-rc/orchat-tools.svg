@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="980" viewBox="0 0 1400 980" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+  </defs>
+  <rect width="1400" height="980" fill="#fff"/>
+  <text x="40" y="48" font-size="27" font-weight="700" fill="#0f172a">orchat — the translator and runbook as tools</text>
+  <text x="40" y="76" font-size="15" fill="#475569">one process, on the 9front guest. deepseek thinks in bash; three tools cross, plan, and run; run_rc returns the truth.</text>
+
+  <!-- USER -->
+  <rect x="40" y="108" width="300" height="76" rx="9" fill="#eef4fb" stroke="#3b82f6"/>
+  <text x="56" y="134" font-size="14" font-weight="700" fill="#1e3a8a">USER</text>
+  <text x="56" y="156" font-size="12.3" fill="#1e293b">states a task (rc or English)</text>
+  <text x="56" y="174" font-size="12.3" fill="#64748b" font-style="italic">the DSL / native frame</text>
+
+  <!-- ORCHAT BOX -->
+  <rect x="40" y="210" width="880" height="560" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="60" y="238" font-size="15" font-weight="700" fill="#0f172a">orchat  (Go, running ON the guest)</text>
+  <text x="60" y="258" font-size="12.2" fill="#64748b">the model loop + tools; the ONLY writer of rc is the tool the model chose</text>
+
+  <!-- LLM -->
+  <rect x="70" y="278" width="380" height="150" rx="9" fill="#dbeafe" stroke="#3b82f6"/>
+  <text x="86" y="302" font-size="14" font-weight="700" fill="#1e3a8a">deepseek — the model (via OpenRouter)</text>
+  <text x="86" y="326" font-size="12.3" fill="#1e293b">&#8226; thinks in bash / Linux (its dense regime)</text>
+  <text x="86" y="346" font-size="12.3" fill="#1e293b">&#8226; emits bash command LINES, one step at a time</text>
+  <text x="86" y="366" font-size="12.3" fill="#1e293b">&#8226; reads tool results, iterates</text>
+  <text x="86" y="390" font-size="12.3" fill="#1e293b">&#8226; NEVER writes rc by hand</text>
+  <text x="86" y="412" font-size="11.7" fill="#64748b" font-style="italic">system prompt: think bash, translate before running</text>
+
+  <!-- resend/prompt -->
+  <text x="60" y="462" font-size="13" font-weight="700" fill="#334155">the loop</text>
+  <text x="60" y="484" font-size="12.2" fill="#334155">1. model proposes a bash command line</text>
+  <text x="60" y="504" font-size="12.2" fill="#334155">2. translate &#8594; rc  (or refusal, exit 3)</text>
+  <text x="60" y="524" font-size="12.2" fill="#334155">3. runbook(task) &#8594; the native plan (or exit 4)</text>
+  <text x="60" y="544" font-size="12.2" fill="#334155">4. run_rc(rc) &#8594; output</text>
+  <text x="60" y="564" font-size="12.2" fill="#334155">5. model reads output &#8594; next command, or done</text>
+  <text x="60" y="590" font-size="12" fill="#dc2626">refusals are FEEDBACK: rewrite the bash, don&#8217;t guess rc</text>
+
+  <!-- TOOLS COLUMN -->
+  <rect x="500" y="278" width="400" height="118" rx="9" fill="#fde68a" stroke="#d97706"/>
+  <text x="516" y="302" font-size="13.5" font-weight="700" fill="#7c4a03">tool: translate(bash)</text>
+  <text x="516" y="324" font-size="12.2" fill="#1e293b">bash command line &#8594; rc   |   refuse (exit 3)</text>
+  <text x="516" y="344" font-size="12.2" fill="#1e293b">the fiber: HOW a command is written</text>
+  <text x="516" y="366" font-size="12.2" fill="#dc2626">commands &amp; pipelines ONLY &#8212; no if/for/while</text>
+  <text x="516" y="386" font-size="11.7" fill="#64748b" font-style="italic">= posixrc, cross-compiled for plan9</text>
+
+  <rect x="500" y="410" width="400" height="106" rx="9" fill="#fff7e6" stroke="#d97706" stroke-dasharray="6 4"/>
+  <text x="516" y="434" font-size="13.5" font-weight="700" fill="#7c4a03">tool: runbook(task)</text>
+  <text x="516" y="456" font-size="12.2" fill="#1e293b">task &#8594; the native Plan 9 plan   |   exit 4</text>
+  <text x="516" y="476" font-size="12.2" fill="#1e293b">the base: WHICH plan to run</text>
+  <text x="516" y="498" font-size="11.7" fill="#64748b" font-style="italic">FILES in the orchat project: runbooks/&lt;task&gt;/</text>
+
+  <rect x="500" y="530" width="400" height="106" rx="9" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="516" y="554" font-size="13.5" font-weight="700" fill="#166534">tool: run_rc(rc)</text>
+  <text x="516" y="576" font-size="12.2" fill="#1e293b">rc -c on THIS guest &#8594; combined stdout+stderr</text>
+  <text x="516" y="596" font-size="12.2" fill="#1e293b">the machine: what actually happened</text>
+  <text x="516" y="618" font-size="11.7" fill="#64748b" font-style="italic">already in orchat today &#8212; the observation channel</text>
+
+  <!-- inputs to tools -->
+  <line x1="450" y1="340" x2="498" y2="336" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="450" y1="463" x2="498" y2="463" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="450" y1="584" x2="498" y2="584" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <!-- tool results back to model -->
+  <polyline points="900,336 928,336 928,300 452,300" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#av)"/>
+  <polyline points="900,463 928,463 928,320 452,320" fill="none" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text x="934" y="400" font-size="11.5" fill="#5b21b6" transform="rotate(90 934 400)">tool results (rc / plan / output / refusal)</text>
+
+  <!-- GUEST -->
+  <rect x="40" y="800" width="880" height="120" rx="10" fill="#eef8f1" stroke="#16a34a"/>
+  <text x="60" y="826" font-size="14" font-weight="700" fill="#14532d">GUEST (9front) — the system being driven</text>
+  <text x="60" y="850" font-size="12.5" fill="#1e293b">run_rc executes here. /net &#183; /proc/N/status &#183; namespaces &#183; $status &#183; >[2=1] &#183; files.</text>
+  <text x="60" y="872" font-size="12.5" fill="#1e293b">The output run_rc returns IS the ground truth the model iterates against.</text>
+  <text x="60" y="898" font-size="11.7" fill="#64748b" font-style="italic">there is no separate host, no rev9ctl, no oracle process in production &#8212; the loop closes on run_rc.</text>
+  <line x1="700" y1="760" x2="700" y2="798" stroke="#16a34a" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="708" y="784" font-size="11.5" fill="#166534">rc runs here</text>
+
+  <!-- RIGHT PANEL: WILL IT WORK -->
+  <rect x="960" y="108" width="400" height="812" rx="10" fill="#f7f7fa" stroke="#cbd5e1"/>
+  <text x="978" y="136" font-size="15" font-weight="700" fill="#0f172a">WILL IT WORK?</text>
+  <text x="978" y="158" font-size="11.7" fill="#64748b">a candid read, per layer</text>
+
+  <text x="978" y="192" font-size="13" font-weight="700" fill="#166534">&#10003; translate &#8212; yes, for its subset</text>
+  <text x="978" y="214" font-size="11.8" fill="#334155">sound + measured: 0 diverged / 1200 guest</text>
+  <text x="978" y="232" font-size="11.8" fill="#334155">cases. Handles commands, pipelines,</text>
+  <text x="978" y="250" font-size="11.8" fill="#334155">redirs, vars, $(), quotes, globs.</text>
+
+  <text x="978" y="280" font-size="13" font-weight="700" fill="#dc2626">&#9888; its limit is REAL and sharp</text>
+  <text x="978" y="302" font-size="11.8" fill="#334155">it REFUSES all bash control flow:</text>
+  <text x="978" y="320" font-size="11.8" font-family="DejaVu Sans Mono, monospace" fill="#dc2626">if for while case funcs [[ ]] $(( ))</text>
+  <text x="978" y="340" font-size="11.8" fill="#334155">So the model must DECOMPOSE a task into</text>
+  <text x="978" y="358" font-size="11.8" fill="#334155">individual command lines &#8212; one tool call</text>
+  <text x="978" y="376" font-size="11.8" fill="#334155">each &#8212; not emit one bash script.</text>
+  <text x="978" y="396" font-size="11.6" fill="#64748b" font-style="italic">(a script would be refused outright)</text>
+
+  <text x="978" y="426" font-size="13" font-weight="700" fill="#166534">&#10003; runbook &#8212; yes, as a lookup</text>
+  <text x="978" y="448" font-size="11.8" fill="#334155">returns the plan; exit 4 = none. Removes</text>
+  <text x="978" y="466" font-size="11.8" fill="#334155">plan-hallucination where a runbook exists.</text>
+  <text x="978" y="484" font-size="11.8" fill="#64748b" font-style="italic">value is exactly its coverage.</text>
+
+  <text x="978" y="514" font-size="13" font-weight="700" fill="#d97706">&#9888; base risk remains where none exists</text>
+  <text x="978" y="536" font-size="11.8" fill="#334155">no runbook &#8594; model improvises a plan;</text>
+  <text x="978" y="554" font-size="11.8" fill="#334155">it may translate fine and be wrong.</text>
+  <text x="978" y="572" font-size="11.8" fill="#334155">run_rc output usually catches it &#8212; but</text>
+  <text x="978" y="590" font-size="11.8" fill="#334155">silent-wrong effects are NOT caught.</text>
+
+  <text x="978" y="620" font-size="13" font-weight="700" fill="#166534">&#10003; run_rc &#8212; yes; it is the loop</text>
+  <text x="978" y="642" font-size="11.8" fill="#334155">the model reads real output and iterates.</text>
+  <text x="978" y="660" font-size="11.8" fill="#334155">refusal + output + status = the feedback.</text>
+
+  <line x1="978" y1="684" x2="1342" y2="684" stroke="#cbd5e1"/>
+  <text x="978" y="710" font-size="13" font-weight="700" fill="#0f172a">VERDICT</text>
+  <text x="978" y="732" font-size="11.8" fill="#334155">It will work, and be a large improvement</text>
+  <text x="978" y="750" font-size="11.8" fill="#334155">over prompt-only, for COMMAND-SHAPED</text>
+  <text x="978" y="768" font-size="11.8" fill="#334155">tasks. It will NOT make the model fluent</text>
+  <text x="978" y="786" font-size="11.8" fill="#334155">in multi-step rc programs (control flow is</text>
+  <text x="978" y="804" font-size="11.8" fill="#334155">refused) or fix the base (runbooks do that</text>
+  <text x="978" y="822" font-size="11.8" fill="#334155">only where they cover the task).</text>
+  <text x="978" y="850" font-size="11.8" fill="#0f172a" font-weight="700">The honest question: is the task set</text>
+  <text x="978" y="868" font-size="11.8" fill="#0f172a" font-weight="700">command-shaped? If yes &#8212; ship it.</text>
+  <text x="978" y="892" font-size="11.6" fill="#64748b" font-style="italic">runbook coverage now bounds the base.</text>
+</svg>
