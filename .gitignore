@@ -26,3 +26,7 @@
 /serial.log
 /tools9/*.log
 *.bak
+
+# --- review working notes (the PDF is the committed artifact) ---
+/review.md
+docs/*/review.md
