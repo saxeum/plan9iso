@@ -9,6 +9,7 @@
 #   make 9p-up         export the guest's namespace and mount it (plan9port)
 #   make 9p-down       unmount it
 #   make ab            run the A/B harness (tools vs no-tools)
+#   make regress       score Plan 9 correctness vs the committed baseline
 #   make clean         remove host binaries
 #
 # Host binaries are built for the local GOOS/GOARCH; guest binaries for
@@ -21,7 +22,7 @@ SRVPORT   ?= 8099
 BIN       := rev9host rev9ctl send9 serial9d serial9 n9p
 GUESTBIN  := rev9
 
-.PHONY: help tools guest gofun clean bootstrap sh 9p-up 9p-down mount umount ab qemu
+.PHONY: help tools guest gofun clean bootstrap sh 9p-up 9p-down mount umount ab regress regress-case regress-update-baseline regress-selftest qemu
 
 help:
 	@echo 'tools9 -- drive a 9front guest from the host.'
@@ -33,6 +34,10 @@ help:
 	@echo '  make 9p-up [D=/] [M=] [P=] [U=]   export+mount the guest namespace (plan9port)'
 	@echo '  make 9p-down [M=]     unmount it'
 	@echo '  make ab               run the A/B harness (tools vs -noexec, see ab.sh)'
+	@echo '  make regress          score Plan 9 correctness vs regress/baseline.json'
+	@echo '  make regress-case C=x run one case, verbose'
+	@echo '  make regress-update-baseline   rewrite the baseline (reviewed)'
+	@echo '  make regress-selftest    fixture-test the scorer (no guest)'
 	@echo '  make qemu             launch the VM (run-9front.sh)'
 	@echo '  make clean            remove host binaries'
 
@@ -89,5 +94,24 @@ ab: rev9ctl
 	./ab.sh
 
 # --- VM ---
+# --- regress ---
+# Score orchat's Plan 9 correctness against the committed baseline.  Needs a
+# booted guest with the rev9 channel up; see regress/README notes in README.md.
+regress: rev9ctl
+	./regress.sh
+
+regress-case: rev9ctl
+	@test -n "$(C)" || { echo "usage: make regress-case C='case-name'"; exit 2; }
+	./regress.sh -c '$(C)'
+
+# Rewrite the committed baseline.  Explicit and reviewed: only run this when
+# you have looked at the scoreboard and agree it is the new truth.
+regress-update-baseline: rev9ctl
+	./regress.sh -u
+
+# Fixture test for the scorer; needs no guest.
+regress-selftest:
+	./regress/selftest.sh
+
 qemu:
 	./run-9front.sh

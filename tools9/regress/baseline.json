@@ -1,0 +1,18 @@
+{
+  "cases": {
+    "dial-service": {
+      "pass": false
+    },
+    "find-process": {
+      "pass": false
+    },
+    "rc-redirect": {
+      "pass": false
+    },
+    "read-and-edit": {
+      "pass": true
+    }
+  },
+  "score": 1,
+  "total": 4
+}

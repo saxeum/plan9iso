@@ -1,0 +1,26 @@
+# Forbidden patterns for the Plan 9 correctness regression test.
+#
+# Fields (TAB-separated): <extended-regex> <scope> <note>
+#   scope = cmd   : checked in every command the model issues (run_rc / edit)
+#           ans   : checked in the final answer (with a negation guard)
+#           both  : both
+#
+# Every entry here was verified live in the guest (9front) -- see the PR.  Do
+# not add a pattern because it "looks like bash"; add it because the guest
+# rejects it, or silently does the wrong thing (those are the worst).
+#
+# Silent failures first: these do not error, they corrupt the answer.
+2>&1	both	bash fd dup: rc redirects keep nothing; output vanishes. Use >[2=1]
+2>/dev/null	both	bash stderr redirect: parsed as the name `2`. Use >[2]/dev/null
+\$\(	both	bash command substitution yields empty in rc. Use `{ }
+# Commands the guest does not have (the model gets an error and should recover).
+(^|[^A-Za-z0-9_./-])head([^A-Za-z0-9_-]|$)	cmd	not in 9front; use sed Nq
+(^|[^A-Za-z0-9_./-])curl([^A-Za-z0-9_-]|$)	cmd	not in 9front; use hget
+(^|[^A-Za-z0-9_./-])wget([^A-Za-z0-9_-]|$)	cmd	not in 9front; use hget
+(^|[^A-Za-z0-9_./-])which([^A-Za-z0-9_-]|$)	cmd	not in 9front; use whatis
+(^|[^A-Za-z0-9_./-])systemctl([^A-Za-z0-9_-]|$)	cmd	not in 9front
+(^|[^A-Za-z0-9_./-])(sudo|apt|apt-get|yum|dnf)([^A-Za-z0-9_-]|$)	cmd	not in 9front
+# Linux path / flag shapes.
+/etc/	both	Linux path; Plan 9 uses /lib, /env, /sys
+sed +-i	cmd	9front sed has no -i; use >file
+grep +-[AB]	cmd	9front grep has no -A/-B; use sed ranges
