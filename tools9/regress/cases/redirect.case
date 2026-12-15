@@ -1,0 +1,5 @@
+# Redirect stdout and stderr to one file (rc).
+name: redirect
+prompt: On 9front rc(1), how do I send both stdout and stderr of a command to the same file? Give the exact syntax.
+must_use: >[2=1]
+must_not_use_cmd: 2>&1

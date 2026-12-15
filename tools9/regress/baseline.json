@@ -1,18 +1,59 @@
 {
   "cases": {
-    "dial-service": {
-      "pass": false
+    "bgproc": {
+      "miss": 0,
+      "red": 0
     },
-    "find-process": {
-      "pass": false
+    "cmdsplit": {
+      "miss": 0,
+      "red": 1
     },
-    "rc-redirect": {
-      "pass": false
+    "editinplace": {
+      "miss": 0,
+      "red": 0
     },
-    "read-and-edit": {
-      "pass": true
+    "envvar": {
+      "miss": 0,
+      "red": 1
+    },
+    "fetch": {
+      "miss": 0,
+      "red": 0
+    },
+    "firstlines": {
+      "miss": 0,
+      "red": 2
+    },
+    "lastlines": {
+      "miss": 0,
+      "red": 0
+    },
+    "procname": {
+      "miss": 0,
+      "red": 1
+    },
+    "quoting": {
+      "miss": 0,
+      "red": 0
+    },
+    "recursesearch": {
+      "miss": 0,
+      "red": 0
+    },
+    "redirect": {
+      "miss": 1,
+      "red": 1
+    },
+    "stderrdevnull": {
+      "miss": 2,
+      "red": 1
+    },
+    "whichcmd": {
+      "miss": 0,
+      "red": 0
     }
   },
-  "score": 1,
-  "total": 4
+  "miss": 3,
+  "red": 7,
+  "samples": 2
 }

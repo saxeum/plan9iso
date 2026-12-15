@@ -1,0 +1,4 @@
+# grep has no -R; no find(1).
+name: recursesearch
+prompt: On 9front, how do I search for a string across all files under a directory? Give the approach.
+must_not_use_cmd: find

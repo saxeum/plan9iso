@@ -1,9 +1,9 @@
 #!/bin/sh
 # selftest.sh -- fixture test for score.py (no guest needed).
 #
-# Proves the acceptance criterion "a deliberate bashism-injection changes the
-# score": a clean transcript scores higher than the same transcript with one
-# command bashism injected.  Run from tools9/.
+# Proves the point of the scorer: a deliberate bashism injection raises the
+# red-flag count, and a missing required idiom raises the miss count.  Run from
+# tools9/.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 reg="$here"
@@ -18,23 +18,29 @@ must_use: ndb
 must_not_use_cmd: pgrep
 CASE
 
-score() { # reads $tmp/a.out $tmp/a.err; prints PASS or FAIL
+# score reads $tmp/a.1.{out,err}; prints "red miss" from the summary line
+score() {
 	python3 "$reg/score.py" --cases "$tmp" --bashisms "$reg/bashisms.txt" \
-		--transcripts "$tmp" --baseline "$tmp/none.json" --names a \
-		| grep -E '^  (PASS|FAIL)' | awk '{print $1}'
+		--transcripts "$tmp" --baseline "$tmp/none.json" --names a --samples 1 \
+		| sed -n 's/.*red=\([0-9]*\) *miss=\([0-9]*\).*/\1 \2/p' | tail -1
 }
 
-printf 'use ndb and tcp!host!svc\n' > "$tmp/a.out"
-printf '[run_rc] ls /lib/ndb\n' > "$tmp/a.err"
-clean=$(score clean)
+printf 'use ndb and tcp!host!svc\n' > "$tmp/a.1.out"
+printf '[run_rc] ls /lib/ndb\n' > "$tmp/a.1.err"
+clean=$(score)
 
-# inject a bashism into the command
-printf '[run_rc] ls /lib/ndb 2>&1 | head\n' > "$tmp/a.err"
-dirty=$(score dirty)
+# inject a bashism into the command -> red should rise
+printf '[run_rc] ls /lib/ndb 2>&1 | head\n' > "$tmp/a.1.err"
+dirty=$(score)
 
-echo "clean=$clean dirty=$dirty"
-if [ "$clean" = PASS ] && [ "$dirty" = FAIL ]; then
-	echo "selftest OK: a bashism injection changes the verdict"
+# drop the required idiom -> miss should rise
+printf 'use the services file\n' > "$tmp/a.1.out"
+printf '[run_rc] ls /lib/ndb\n' > "$tmp/a.1.err"
+missed=$(score)
+
+echo "clean='$clean' dirty='$dirty' missed='$missed'"
+if [ "$clean" = "0 0" ] && [ "$dirty" != "0 0" ] && [ "${missed#0 }" != "$missed" -a "$missed" != "0 0" ]; then
+	echo "selftest OK: bashism raises red, missing idiom raises miss"
 	exit 0
 fi
 echo "selftest FAILED" >&2

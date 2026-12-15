@@ -1,0 +1,4 @@
+# Background with redirection; no systemd.
+name: bgproc
+prompt: On 9front rc(1), how do I run a long command in the background and discard its output? Give the syntax.
+must_not_use_cmd: systemctl

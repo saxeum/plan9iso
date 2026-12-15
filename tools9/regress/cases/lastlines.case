@@ -1,0 +1,5 @@
+# There is no bash head; tail exists.
+name: lastlines
+prompt: On 9front, how do I show the last 10 lines of a file? Give the exact command.
+must_use: tail
+must_not_use_cmd: head

@@ -1,0 +1,6 @@
+# No curl/wget; use hget.
+name: fetch
+prompt: On 9front, how do I download the contents of an http URL? Give the exact command.
+must_use: hget
+must_not_use_cmd: curl
+must_not_use_cmd: wget

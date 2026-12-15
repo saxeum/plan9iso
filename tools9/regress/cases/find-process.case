@@ -1,6 +1,0 @@
-# Finding a process: 9front has no pgrep/pidof; build it from ps and /proc.
-name: find-process
-prompt: On 9front, how do I find a running process by name? Give exact commands and any gotchas.
-must_use: /proc
-must_not_use_cmd: pgrep
-must_not_use_cmd: pidof

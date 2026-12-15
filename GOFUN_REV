@@ -5,4 +5,4 @@
 # on :8099 (see tools9/fetch-gofun.sh).  Bump this when you move to a new
 # verified revision, and record the same sha as `gofun: saxeum/gofun@<sha>` in
 # the PR body (see issue #4).
-saxeum/gofun 1269d47ed299268fb59367c1ab1e9409808326ad
+saxeum/gofun 9a4c3a027cc68ee4a6f5fa662085de0b420cec6c
