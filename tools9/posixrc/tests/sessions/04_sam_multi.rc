@@ -1,0 +1,16 @@
+# 04 -- sam editing several files in one invocation, then verify each.
+# nb: sam edits its *current* file; switch with `b file` (or `n` to walk the
+# menu).  Editing the second file without switching hits the first.
+rm -rf /tmp/s4
+mkdir -p /tmp/s4
+echo 'alpha x' > /tmp/s4/f1
+echo 'beta x' > /tmp/s4/f2
+printf 'b /tmp/s4/f1\n/x/c/y\nw\nb /tmp/s4/f2\n/x/c/z\nw\nq\n' | sam -d /tmp/s4/f1 /tmp/s4/f2
+if (~ `{sed 1q /tmp/s4/f1} 'alpha y')
+	echo PASS-f1
+if not
+	echo FAIL-f1: `{sed 1q /tmp/s4/f1}
+if (~ `{sed 1q /tmp/s4/f2} 'beta z')
+	echo PASS-f2
+if not
+	echo FAIL-f2: `{sed 1q /tmp/s4/f2}

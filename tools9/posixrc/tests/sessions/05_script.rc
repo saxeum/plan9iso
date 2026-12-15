@@ -1,0 +1,12 @@
+# 05 -- rc writes a script, makes it executable, runs it, checks its output.
+# (rc has no here-doc -- build the file with a block of echos.)
+{
+	echo '#!/bin/sh'
+	echo 'echo computed=$((6*7))'
+} > /tmp/s5.sh
+chmod +x /tmp/s5.sh
+out=`{/tmp/s5.sh}
+if (~ $out 'computed=42')
+	echo PASS
+if not
+	echo FAIL: $out

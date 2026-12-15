@@ -1,0 +1,22 @@
+# 06 -- structural sam edits: delete a line, insert another, save.  nb: `2q`
+# means "print through line 2, quit"; to print *just* line 2 use `sed -n 2p`.
+rm -f /tmp/s6.txt
+{
+	echo line1
+	echo line2
+	echo line3
+	echo line4
+} > /tmp/s6.txt
+printf '2d\n3i\nINSERTED\n.\nw\nq\n' | sam -d /tmp/s6.txt
+if (~ `{sed -n 2p /tmp/s6.txt} line3)
+	echo PASS-delete
+if not
+	echo FAIL-delete: `{sed -n 2p /tmp/s6.txt}
+if (~ `{sed -n 3p /tmp/s6.txt} INSERTED)
+	echo PASS-insert
+if not
+	echo FAIL-insert: `{sed -n 3p /tmp/s6.txt}
+if (~ `{wc -l < /tmp/s6.txt} 4)
+	echo PASS-count
+if not
+	echo FAIL-count
