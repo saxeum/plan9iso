@@ -34,6 +34,20 @@ translatable subset — a feature, not a failure).
   compares exit status, normalized stdout, and touched files.  A mapping is
   correct only if the differential test passes.
 
+## Deployment & end-to-end (#28)
+
+`posixrc` cross-builds for **plan9/amd64** and runs *on the guest* — the Go
+runtime and `mvdan/sh` parser both work on 9front.  This is what makes it
+usable as orchat's command boundary: orchat execs
+`envOr("ORCHAT_RC", "rc") -c cmd`, so a wrapper that pipes `cmd` through
+`posixrc` and into `rc` needs **no orchat source change**.
+
+`make e2e` (`./e2e.sh`) proves the deployed path end to end: it cross-builds the
+real binary, ships it to the guest through the same `:8099` server the guest
+uses for orchat, runs it there, and checks the guest binary's translations
+against the host binary's — 10/10 cases.  It skips cleanly if the guest channel
+or the `:8099` server is down.
+
 ## What it translates (v0)
 
 - simple commands, assignments (`VAR=val cmd`), `&&`/`||`/`|`/`&`
@@ -60,7 +74,9 @@ the guest — then confirm on the guest.
 make test          # unit tests + host differential oracle (fast)
 make test-diff     # the host differential oracle, verbose
 make test-guest    # the authoritative oracle: bash (host) vs rc (9front guest)
-make build         # -> ./posixrc
+make build         # -> ./posixrc (host)
+make build-guest   # -> ./posixrc.plan9 (9front/amd64)
+make e2e           # deploy to the guest via :8099 and compare (see #28)
 ```
 
 Two oracles (#26):

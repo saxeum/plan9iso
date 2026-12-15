@@ -2,7 +2,7 @@
 GO   ?= go
 RC   ?= /usr/lib/plan9/bin/rc
 
-.PHONY: build test test-diff test-guest fmt clean
+.PHONY: build build-guest test test-diff test-guest e2e fmt clean
 
 build:
 	$(GO) build -o posixrc ./cmd/posixrc
@@ -19,8 +19,16 @@ test-diff:
 test-guest:
 	$(GO) test ./internal/oracle/ -run TestGuestDifferential -v -count=1
 
+# cross-build the plan9/amd64 artifact (what the guest runs)
+build-guest:
+	GOOS=plan9 GOARCH=amd64 $(GO) build -o posixrc.plan9 ./cmd/posixrc
+
+# end-to-end: build, ship to the guest via :8099, run there, compare (see #28)
+e2e:
+	./e2e.sh
+
 fmt:
 	gofmt -w .
 
 clean:
-	rm -f posixrc
+	rm -f posixrc posixrc.plan9 hostposixrc
