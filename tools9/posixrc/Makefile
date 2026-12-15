@@ -2,7 +2,7 @@
 GO   ?= go
 RC   ?= /usr/lib/plan9/bin/rc
 
-.PHONY: build build-guest test test-diff test-guest programs e2e integration fmt clean
+.PHONY: build build-guest test test-diff test-guest programs e2e integration runbook test-runbook fmt clean
 
 build:
 	$(GO) build -o posixrc ./cmd/posixrc
@@ -42,6 +42,15 @@ build-guest:
 # multi-command, stateful plans, not single-command corpora.  See programs/README.
 programs:
 	./tests/run_programs.sh
+
+# the BASE layer (#30): D0 dispatch + the runbook library's structural check
+runbook:
+	$(GO) build -o runbook ./cmd/runbook
+	./runbook check
+
+# runbook tests: D0 exit-4 distinctness, the runner, the oracle selection
+test-runbook:
+	$(GO) test ./internal/runbook/ -v -count=1
 
 # end-to-end: build, ship to the guest via :8099, run there, compare
 e2e:
