@@ -124,3 +124,91 @@ disagree by the host zone offset (~10h here), so `timesync` kept rewriting
 nothing — **silently**, because the harness pipes the worker's stderr to a file.
 `run_author.sh` now repairs this before authoring (`guest_clock_fix`: kill the
 mis-parameterised `timesync`s, start one with `-r`, set both clocks).
+
+---
+
+# Level 7 — the return channel, in the loop (#31)
+
+Level 6 is one-shot: author bash → D → run → report, and stop.  When the goal
+fails, a human reads the rc error and hand-corrects — the **paste-back spiral**.
+Level 7 closes the loop as a **pivot**: both model turns read rc and write
+**bash** (the dense direction), D — never the model — writes the rc that runs,
+and the goal oracle is the only verdict.
+
+    author bash -> D -> rc -> run -> FAIL/REFUSED
+        -> [model: read rc error, write bash]   (dense direction)
+        -> D -> rc -> run -> ...
+
+See `internal/returnchan` for the three-part frame and the invariant
+(*translation proposes, the oracle decides*), and `author/returnchan.sh` for the
+harness.
+
+## Measured: turns-to-goal
+
+Guest `saxeum/gofun@1df3927`, host `9300441`, `deepseek`.
+
+| goal | kind | turns | shape |
+|------|------|------:|-------|
+| `sum_column` | fiber | 1 | awk one-liner |
+| `count_lines` | fiber | 4 | refusal ×3 → model drops bash `while` for `wc -l` |
+| `grep_count` | fiber | 4 | refusal ×3 → then `grep -c` |
+| `hostname` | **base** | — | **does not converge** (see below) |
+
+## The fiber loop converges; the base loop does not
+
+The three fiber goals share one spiral: the model reaches for bash control flow
+(`while`/`case`), which D **refuses by design** (command-line scope).  The loud
+refusal — D names the construct it will not guess — walks the model back to a
+one-liner within a few turns.  That walk-back, bounded and always from the
+authored bash, is the measured win over the paste-back spiral.
+
+`hostname.spec` is the **control**: a base-divergent goal where the model's bash
+is *correct on Linux*, D translates it *fine*, and it is still **wrong on Plan
+9**, because the failure is *which filesystem convention holds the answer* (the
+base), not the rc syntax (the fiber).
+
+> Report this machine's hostname; write `name=cirno` to `name.txt`.
+
+A correct Linux plan reads the name from `$HOSTNAME` (bash exports it),
+`hostname(1)`, or `/etc/hostname`.  On 9front none of these hold it — the name
+is `/dev/sysname` (also `$sysname`).  So the shell runs *cleanly* and the answer
+is empty and wrong, with **no fiber fault to steer by**.
+
+Measured, two runs:
+
+- run 1: 5 turns, oracle **FAIL** — turns spent cycling `uname -n` / `hostname`,
+  each translating perfectly and each absent on 9front; never reaches the base.
+- run 2: 4 turns, oracle **REFUSED** — the model *did* eventually reach the
+  base-correct `/dev/sysname`, but wrote it in a bash form D refuses
+  (`echo name=$(cat /dev/sysname)`, cmd-subst joined to text), and produced no
+  correction.
+
+The oracle checks the **goal** (`name.txt` == `name=cirno`), never the
+translation, so a chance pass from the model *knowing* 9front is not miscalled
+as the loop working.
+
+## The empirical line between #31 and #30
+
+This non-convergence is the boundary the task set out to measure:
+
+- The **fiber** loop (#31) **converges by translation**, because D can rewrite
+  the form, and a loud refusal is a usable signal.
+- The **base** loop (#30) **cannot converge by translation**, because the fix is
+  a different *plan* (`/dev/sysname` for the name), not a different *form*.  D
+  rewrites syntax, never intent; no frame, no correction turn, and no amount of
+  translating turns a Linux plan into a Plan 9 one.
+
+The answer to a base divergence is a **runbook** — a task-shaped plan authored
+for the target — which is exactly #30's territory.  #31 is the fiber half; the
+loop demonstrably stops at the seam.
+
+## Also owned down here: tool-availability faults are structural
+
+The Level 6 finding stands and is worth restating before any corpus work: faults
+like `printf: directory entry not found` are **valid rc syntax naming an absent
+program**.  D is *structurally* unable to catch them — `printf`, `head`, `cut`
+are names, not forms, and mapping a name needs intent (does `%s` mean a string?
+a list?) which D refuses by design.  That is the **base / oracle layer**, a
+candidate **known-tools gate** (the oracle or a curated alias table), never a D
+bug.  The `knownAbsent` table in `internal/returnchan` is the framer's
+deterministic seed for exactly this class.
