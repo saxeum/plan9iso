@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1380" height="880" viewBox="0 0 1380 880" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>
+  </defs>
+  <rect width="1380" height="880" fill="#fff"/>
+  <text x="40" y="48" font-size="27" font-weight="700" fill="#0f172a">Diagram 2 — the orchat agent loop (run-time)</text>
+  <text x="40" y="76" font-size="15" fill="#475569">one turn: user speaks rc/the DSL; the model writes bash; D owns rc; the guest executes; the oracle decides; the outcome returns in source coordinates.</text>
+
+  <!-- key -->
+  <rect x="985" y="30" width="16" height="16" fill="#dbeafe" stroke="#3b82f6"/><text x="1009" y="43" font-size="12" fill="#334155">model</text>
+  <rect x="1075" y="30" width="16" height="16" fill="#fde68a" stroke="#d97706"/><text x="1099" y="43" font-size="12" fill="#334155">D</text>
+  <rect x="1135" y="30" width="16" height="16" fill="#ede9fe" stroke="#7c3aed"/><text x="1159" y="43" font-size="12" fill="#334155">return ch.</text>
+  <rect x="1255" y="30" width="16" height="16" fill="#dcfce7" stroke="#16a34a"/><text x="1279" y="43" font-size="12" fill="#334155">oracle</text>
+
+  <!-- HUMAN -->
+  <rect x="40" y="104" width="360" height="88" rx="9" fill="#eef4fb" stroke="#3b82f6"/>
+  <text x="56" y="128" font-size="14" font-weight="700" fill="#1e3a8a">HUMAN — speaks rc / Plan 9 (the DSL)</text>
+  <text x="56" y="152" font-size="12.3" fill="#1e293b">&#8226; states a task (rc or English)</text>
+  <text x="56" y="172" font-size="12.3" fill="#1e293b">&#8226; never forced into bash</text>
+
+  <!-- LLM -->
+  <rect x="40" y="300" width="360" height="130" rx="9" fill="#dbeafe" stroke="#3b82f6"/>
+  <text x="56" y="324" font-size="14" font-weight="700" fill="#1e3a8a">MODEL — front-end for source L</text>
+  <text x="56" y="348" font-size="12.3" fill="#1e293b">&#8226; fluent in bash (the dense IR)</text>
+  <text x="56" y="368" font-size="12.3" fill="#1e293b">&#8226; writes bash &#8212; NEVER writes rc</text>
+  <text x="56" y="388" font-size="12.3" fill="#1e293b">&#8226; reads corrections in source coords</text>
+  <text x="56" y="412" font-size="11.8" fill="#64748b" font-style="italic">bash is the IR; the model is the front-end</text>
+
+  <!-- D0 -->
+  <rect x="470" y="248" width="380" height="86" rx="9" fill="#fde68a" stroke="#d97706"/>
+  <text x="486" y="272" font-size="14" font-weight="700" fill="#7c4a03">D0 &#183; dispatch  (the BASE)</text>
+  <text x="486" y="294" font-size="12.3" fill="#1e293b">task &#8594; native binding linux.sh | plan9.sh</text>
+  <text x="486" y="316" font-size="12.3" fill="#dc2626">exit 4 = no runbook  (base refusal)</text>
+
+  <!-- D1 -->
+  <rect x="470" y="356" width="380" height="96" rx="9" fill="#fde68a" stroke="#d97706"/>
+  <text x="486" y="380" font-size="14" font-weight="700" fill="#7c4a03">D1 &#183; translate  (the FIBER)</text>
+  <text x="486" y="402" font-size="12.3" fill="#1e293b">bash &#8594; rc | refuse</text>
+  <text x="486" y="422" font-size="12.3" fill="#dc2626">exit 3 = untranslatable</text>
+  <text x="486" y="442" font-size="12.3" fill="#1e293b">emits the source map (bash&#8594;rc line)</text>
+
+  <!-- RUNBOOKS -->
+  <rect x="470" y="104" width="380" height="112" rx="9" fill="#fff7e6" stroke="#d97706" stroke-dasharray="6 4"/>
+  <text x="486" y="128" font-size="13.5" font-weight="700" fill="#7c4a03">RUNBOOKS (declared, not inferred)</text>
+  <text x="486" y="150" font-size="12" font-family="DejaVu Sans Mono, monospace" fill="#334155">runbooks/TASK/linux.sh</text>
+  <text x="486" y="168" font-size="12" font-family="DejaVu Sans Mono, monospace" fill="#334155">runbooks/TASK/plan9.sh</text>
+  <text x="486" y="190" font-size="11.8" fill="#64748b" font-style="italic">one task, a native command per OS</text>
+  <text x="486" y="207" font-size="11.8" fill="#64748b" font-style="italic">+ success_predicate</text>
+
+  <!-- GUEST -->
+  <rect x="920" y="356" width="420" height="96" rx="9" fill="#fff" stroke="#16a34a"/>
+  <text x="936" y="380" font-size="14" font-weight="700" fill="#14532d">GUEST (9front) — rc applied</text>
+  <text x="936" y="402" font-size="12.3" fill="#1e293b">/net &#183; /proc/N/status &#183; namespaces</text>
+  <text x="936" y="422" font-size="12.3" fill="#1e293b">output / effects: files, $status, err</text>
+  <text x="936" y="442" font-size="11.8" fill="#64748b" font-style="italic">D is the only writer of rc here</text>
+
+  <!-- FRAMER -->
+  <rect x="470" y="500" width="380" height="128" rx="9" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="486" y="524" font-size="13.5" font-weight="700" fill="#5b21b6">FRAMER — return channel (a pivot)</text>
+  <text x="486" y="546" font-size="12.3" fill="#1e293b">where  : D&#8217;s source map  (EXACT)</text>
+  <text x="486" y="566" font-size="12.3" fill="#1e293b">means  : model reading  (HYPOTHESIS)</text>
+  <text x="486" y="588" font-size="12.3" fill="#dc2626" font-weight="700">interprets &#8212; never decides</text>
+  <text x="486" y="610" font-size="11.8" fill="#64748b" font-style="italic">no raw rc in the prompt (kills the spiral)</text>
+
+  <!-- ORACLE -->
+  <rect x="920" y="500" width="420" height="128" rx="9" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="936" y="524" font-size="14" font-weight="700" fill="#166534">ORACLE — the only adjudicator</text>
+  <text x="936" y="548" font-size="12.3" fill="#1e293b">differential | goal predicate</text>
+  <text x="936" y="568" font-size="12.3" fill="#1e293b">decides: did the TASK succeed?</text>
+  <text x="936" y="592" font-size="12.3" fill="#166534" font-weight="700">the model&#8217;s claims are inert here</text>
+  <text x="936" y="614" font-size="11.8" fill="#64748b" font-style="italic">translation proposes; the oracle decides</text>
+
+  <!-- ===== arrows ===== -->
+  <!-- human -> model -->
+  <line x1="220" y1="192" x2="220" y2="298" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="228" y="250" font-size="11.5" fill="#334155">prompt / task</text>
+  <!-- model -> D0 -->
+  <line x1="400" y1="330" x2="468" y2="300" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <text x="404" y="312" font-size="11" fill="#334155">bash</text>
+  <!-- runbooks -> D0 -->
+  <line x1="660" y1="216" x2="660" y2="246" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ao)"/>
+  <text x="668" y="236" font-size="11" fill="#7c4a03">binding</text>
+  <!-- D0 -> D1 -->
+  <line x1="660" y1="334" x2="660" y2="354" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <!-- D1 -> guest -->
+  <line x1="850" y1="404" x2="918" y2="404" stroke="#d97706" stroke-width="2" marker-end="url(#ao)"/>
+  <text x="858" y="396" font-size="11" fill="#7c4a03">rc</text>
+  <!-- guest -> framer -->
+  <polyline points="920,440 660,440 660,498" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#av)"/>
+  <text x="700" y="462" font-size="11.5" fill="#5b21b6">the error / outcome (rc)</text>
+  <!-- guest -> oracle -->
+  <line x1="1080" y1="452" x2="1080" y2="498" stroke="#16a34a" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="1088" y="482" font-size="11.5" fill="#166534">effects</text>
+  <!-- framer -> oracle -->
+  <line x1="850" y1="564" x2="918" y2="564" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+  <!-- framer -> model (correction) -->
+  <polyline points="470,564 220,564 220,432" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#av)"/>
+  <text x="228" y="500" font-size="11.5" fill="#5b21b6">correction (only if FAIL)</text>
+  <!-- oracle -> human (PASS) -->
+  <polyline points="1340,540 1356,540 1356,148 402,148" fill="none" stroke="#16a34a" stroke-width="2.2" marker-end="url(#ag)"/>
+  <text x="1180" y="140" font-size="11.5" fill="#166534">PASS &#8594; verified success</text>
+
+  <!-- footer rule -->
+  <rect x="40" y="672" width="1300" height="176" rx="10" fill="#f7f7fa" stroke="#cbd5e1"/>
+  <text x="56" y="698" font-size="14" font-weight="700" fill="#0f172a">THE ANALOGY — a compiler, run backward on the way home</text>
+  <text x="56" y="728" font-size="13.5" fill="#334155"><tspan font-weight="700">L (source, the human&#8217;s frame)</tspan>  &#8212;front-end: the model&#8594;  <tspan font-weight="700">bash (IR, dense + executable)</tspan>  &#8212;back-end: D owns it&#8594;  <tspan font-weight="700">rc (target DSL)</tspan>  &#8212;machine&#8594;  <tspan font-weight="700">effects (oracle)</tspan></text>
+  <text x="56" y="762" font-size="12.5" fill="#475569">The model never speaks the target.  It maps L &#8594; IR; D maps IR &#8594; target; the oracle maps effects &#8594; truth.</text>
+  <text x="56" y="784" font-size="12.5" fill="#475569">Swap the target DSL (rc today) and only the back-end and the runbooks change &#8212; the machinery holds.</text>
+  <line x1="56" y1="804" x2="1324" y2="804" stroke="#cbd5e1"/>
+  <text x="56" y="828" font-size="12.3" fill="#dc2626" font-weight="700">Fails loudly: D0 exit 4 (no runbook) &#183; D1 exit 3 (untranslatable) &#183; oracle FAIL (goal not met) &#8212; a refusal is a designed signal, not an error path.</text>
+</svg>

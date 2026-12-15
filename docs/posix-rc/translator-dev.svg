@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="900" viewBox="0 0 1360 900" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    <marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+  </defs>
+  <rect width="1360" height="900" fill="#fff"/>
+  <text x="40" y="48" font-size="27" font-weight="700" fill="#0f172a">Diagram 1 — building the translator (D1)</text>
+  <text x="40" y="76" font-size="15" fill="#475569">build-time, on the host: make bash&#8594;rc sound and measure exactly where it refuses. No runbook, no agent — just the fiber.</text>
+
+  <!-- corpus sources -->
+  <text x="40" y="122" font-size="14.5" font-weight="700" fill="#7c4a03">1 &#183; SOURCES OF CASES</text>
+  <rect x="40" y="134" width="300" height="112" rx="8" fill="#eef4fb" stroke="#3b82f6"/>
+  <text x="56" y="158" font-size="13" font-weight="700" fill="#1e3a8a">hand-written corpus</text>
+  <text x="56" y="180" font-size="12" font-family="DejaVu Sans Mono, monospace" fill="#334155">programs/*.sh</text>
+  <text x="56" y="198" font-size="12" fill="#475569">real bash programs</text>
+  <text x="56" y="216" font-size="12" fill="#475569">(Tiers A/B/C)</text>
+
+  <rect x="360" y="134" width="300" height="112" rx="8" fill="#eef4fb" stroke="#3b82f6"/>
+  <text x="376" y="158" font-size="13" font-weight="700" fill="#1e3a8a">generated corpus</text>
+  <text x="376" y="180" font-size="12" font-family="DejaVu Sans Mono, monospace" fill="#334155">internal/gencorpus</text>
+  <text x="376" y="198" font-size="12" fill="#475569">seeded random, valid POSIX</text>
+  <text x="376" y="216" font-size="12" fill="#dc2626">Decidable guard: exclude, don't guess</text>
+
+  <!-- D1 -->
+  <text x="40" y="290" font-size="14.5" font-weight="700" fill="#7c4a03">2 &#183; THE BOUNDARY (the artifact under test)</text>
+  <rect x="40" y="302" width="620" height="150" rx="8" fill="#fde68a" stroke="#d97706"/>
+  <text x="56" y="326" font-size="14" font-weight="700" fill="#7c4a03">D1 &#183; translate  (tools9/posixrc)</text>
+  <text x="56" y="350" font-size="12.5" fill="#1e293b">bash command  &#8594;  rc command   |   or refuse</text>
+  <text x="56" y="372" font-size="12.5" fill="#1e293b">exit 0 = translated        exit 3 = untranslatable</text>
+  <text x="56" y="398" font-size="12.5" fill="#1e293b">emits the SOURCE MAP: bash line &#8594; rc line</text>
+  <text x="56" y="424" font-size="12.5" fill="#1e293b">refuse, do NOT approximate  (universality&#8217;s trap)</text>
+  <text x="56" y="444" font-size="11.5" fill="#64748b" font-style="italic">the target: rc (~90-line syn.y) — fully specified, not &#8220;whatever bash does&#8221;</text>
+
+  <!-- oracle -->
+  <text x="700" y="290" font-size="14.5" font-weight="700" fill="#14532d">3 &#183; THE ORACLE (judges every case)</text>
+  <rect x="700" y="302" width="620" height="150" rx="8" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="716" y="326" font-size="14" font-weight="700" fill="#166534">differential oracle</text>
+  <text x="716" y="350" font-size="12.5" fill="#1e293b">run bash on host (containerized)</text>
+  <text x="716" y="370" font-size="12.5" fill="#1e293b">run the translated rc on the 9front guest</text>
+  <text x="716" y="390" font-size="12.5" fill="#1e293b">compare &#8594; equal? agree? (normalise or exclude)</text>
+  <text x="716" y="416" font-size="12.5" fill="#dc2626" font-weight="700">the translator never grades itself</text>
+  <text x="716" y="440" font-size="11.5" fill="#64748b" font-style="italic">this is the moat: correctness is measured, not asserted</text>
+
+  <!-- coverage -->
+  <text x="40" y="510" font-size="14.5" font-weight="700" fill="#5b21b6">4 &#183; THE EXIT CRITERION — coverage map</text>
+  <rect x="40" y="522" width="620" height="150" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="56" y="546" font-size="13.5" font-weight="700" fill="#5b21b6">COVERAGE.md &#183; every mvdan/sh node type</text>
+  <text x="56" y="570" font-size="12.5" fill="#1e293b">MAPPED       &#8212; and witnessed by a passing case</text>
+  <text x="56" y="592" font-size="12.5" fill="#1e293b">REFUSED      &#8212; and witnessed by a refusal</text>
+  <text x="56" y="614" font-size="12.5" fill="#dc2626">UNCOVERED    &#8212; a bug in the map (must be empty)</text>
+  <text x="56" y="642" font-size="12.5" fill="#1e293b">&#8220;fiber done&#8221; becomes falsifiable, not a matter of taste</text>
+  <text x="56" y="662" font-size="11.5" fill="#64748b" font-style="italic">the checkable soundness boundary</text>
+
+  <!-- verdict -->
+  <rect x="700" y="522" width="620" height="150" rx="8" fill="#f7f7fa" stroke="#cbd5e1"/>
+  <text x="716" y="546" font-size="13.5" font-weight="700" fill="#0f172a">5 &#183; THE VERDICT</text>
+  <text x="716" y="572" font-size="12.5" fill="#166534">PASS &#8212; translated and equivalent (measured)</text>
+  <text x="716" y="592" font-size="12.5" fill="#dc2626">FAIL &#8212; a real divergence (a bug to fix)</text>
+  <text x="716" y="612" font-size="12.5" fill="#7c4a03">REFUSED &#8212; correct by design (loud, not silent)</text>
+  <text x="716" y="632" font-size="12.5" fill="#475569">EXCLUDED &#8212; equivalence undecidable (never a bug)</text>
+  <text x="716" y="658" font-size="11.5" fill="#64748b" font-style="italic">a measured corpus replaces a hand-written one</text>
+
+  <!-- ladder -->
+  <rect x="40" y="700" width="1280" height="168" rx="10" fill="#fbfbfd" stroke="#cbd5e1"/>
+  <text x="56" y="726" font-size="14" font-weight="700" fill="#0f172a">THE LADDER (each rung was built and measured, on master)</text>
+  <text x="56" y="756" font-size="13" fill="#334155"><tspan font-weight="700">L1</tspan> translator v0     <tspan font-weight="700">L2</tspan> oracle (mutation-tested)     <tspan font-weight="700">L3</tspan> corpus        <tspan font-weight="700">L4</tspan> composition at scale</text>
+  <text x="56" y="786" font-size="13" fill="#334155"><tspan font-weight="700">L5</tspan> test the oracle    <tspan font-weight="700">L6</tspan> the agent as author (bash-thinking)        <tspan font-weight="700">L7</tspan> generated corpus (0&#8239;diverged / 1200 guest cases)</text>
+  <text x="56" y="822" font-size="12.5" fill="#475569">The demo that motivated all of it: a bash-thinking author writes Linux-idiomatic bash (&#8220;correct&#8221;), D1 translates the syntax</text>
+  <text x="56" y="842" font-size="12.5" fill="#475569">faithfully — and it still fails, because the NAMES do not exist on 9front. That is not a fiber failure. That is the base &#8594; diagram&#8239;2.</text>
+</svg>
