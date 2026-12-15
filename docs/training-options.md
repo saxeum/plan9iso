@@ -80,8 +80,9 @@ is the key trick: the harness we just built is the data filter *and* the eval.
 **Recipe:** Qwen3 7–14B (the de-facto fine-tune base), LoRA rank 16–32, 1–3
 epochs (beyond 3 you memorise), lr ~1–2e-4, pack to ~4k ctx.
 
-**Cost:** LoRA on a 7–14B base is *tens of dollars* on a rented H100 for a few
-hours; Unsloth fits it on a single consumer GPU (we have none locally, so rent).
+**Cost:** free on the M4 / 24 GB (see the local section below): MLX LoRA on a
+7–8B base, hours per pass.  Rented H100 / hosted LoRA is the fallback if we
+outgrow the laptop.
 
 **Ceiling:** SFT changes style/behaviour strongly; it adds *specific facts*
 weakly.  Expect a big drop in red flags and a smaller lift in `must_use`.
@@ -97,8 +98,8 @@ model to predict 9front text raises the prior weight of the correct answer so
 that a little in-context evidence is enough.
 
 **Cost/scale:** 14M tokens is small; repeat with epochs (watch val loss) or
-augment.  Multi-day on an 8×H100 node, or ~a day on rented 1–2 GPUs for a
-7–14B QLoRA CPT run.  Hundreds of dollars, not tens of thousands.
+augment.  On the M4 / 24 GB a 7–8B QLoRA CPT pass over 14M tokens is
+overnight-ish -- free, not the multi-day 8×H100 job the literature assumes.
 
 **Ceiling:** highest of the training options — it is the "durable fix".  Risk is
 catastrophic forgetting of general instruction-following, mitigated by mixing in
@@ -125,7 +126,7 @@ SFT, 1 epoch.
 line *and* run the command and show the output before answering; add a second
 pass that re-checks the answer against the quoted text.
 
-**Why:** it is the only fix available *today*, needs no GPU, and the
+**Why:** it is the only fix available *today*, needs no training, and the
 "quote-then-run" loop is the verifier that owns the operator — the model
 proposes, the guest disposes.  This is also the honest fallback: it fixes each
 turn rather than the weights.
@@ -134,29 +135,105 @@ turn rather than the weights.
 removing it.  But it is measurable with the same harness, and it can be the
 *data generator* for Options A–C (the verified answers become training pairs).
 
+## With a MacBook Pro M4 / 24 GB (local, free)
+
+Having an Apple-silicon machine to hand changes the calculus: **training and
+serving both become local, private and free**, no rented GPUs and no hosted
+fine-tune API.  What it does *not* change is the method ranking -- the fixes are
+still "behaviour" (SFT) and "prior" (CPT); only the venue moved.
+
+### What fits in 24 GB unified memory
+
+MLX (`mlx-lm`) is the tool: LoRA/QLoRA training and an OpenAI-compatible server,
+first-party on Apple silicon and the only serious local *training* path (llama.cpp
+is inference-only).  There is no separate VRAM wall -- the whole 24 GB is usable,
+and a 4-bit base model is ~3.5x smaller than bf16.
+
+| base (4-bit) | training (LoRA) | inference | verdict on 24 GB |
+|---|---|---|---|
+| 1.5-3B (Qwen2.5-3B, Llama-3.2-3B) | ~6 GB | ~2-3 GB | comfortable |
+| **7-8B (Qwen2.5-Coder-7B, Llama-3.1-8B)** | **~12-14 GB** | ~5 GB | **the sweet spot** |
+| 14B (Qwen2.5-Coder-14B) | ~18-20 GB | ~9 GB | fits, but tight -- few % headroom |
+| 32B+ | > 24 GB | ~18 GB (infer only) | train: no; infer: maybe, slow |
+
+So: **train a 7-8B base; optionally serve a 14B for comparison.**  Reported:
+a 8B 4-bit LoRA job is ~20 min per pass on a 24 GB M4-class machine; a 1.7B job
+was ~4 min.
+
+### What this enables
+
+* **Option A (SFT) -- now the obvious first move.**  MLX LoRA on a 7-8B coder
+  base, ~1k scorer-filtered pairs, hours not days, $0.  Iterate: change the
+  data, retrain, re-run `make regress`, all on the laptop.
+* **Option B (CPT) -- now genuinely on the table, and it is the one that moves
+  the prior.**  Raw-text LoRA continued-pretraining on the 9front tree is
+  supported on MLX (the "pretrain" task; a native MLX path recently landed in the
+  Soup trainer).  On 14M tokens a 7-8B QLoRA CPT pass is overnight-ish on 24 GB,
+  not multi-day.  This is the durable fix, and it is no longer gated on renting
+  an 8xH100 node for a few hundred dollars.
+* **Option D (verifier loop) + a local model** -- no API bill for the
+  quote/run/check passes; the extra latency is on-device.
+
+### Serving it to orchat
+
+`mlx_lm.server` (or `mlx-openai-server`) exposes an OpenAI-compatible endpoint at
+`http://127.0.0.1:8080/v1`, and the fine-tuned adapter can be fused in at serve
+time.  orchat currently hardcodes OpenRouter's URL (`endpoint`, orchat.go:53),
+so pointing it at a local server is a **one-line change** -- make the base URL an
+env override (`ORCHAT_API_BASE`, defaulting to OpenRouter).  That is also
+generally useful (any OpenAI-compatible host, incl. OpenRouter Private Endpoints
+for options A-C trained elsewhere).  Bundle it with the gofun#3 flags.
+
+### Honest limits
+
+* 24 GB caps you at ~7-8B for training; a 7B model has a *smaller* prior to
+  override and *less* general competence than the 400B-class DeepSeek we currently
+  call.  The win is domain specialisation; the risk is losing general ability.
+  Measure both -- `make regress` for Plan 9, plus a couple of general coding
+  prompts to catch regression.
+* LoRA capacity to *inject facts* is limited; CPT-then-SFT is the order that
+  works.  Pure SFT on the conflict cases may plateau (see the `Override Gap`).
+* The M4 is one machine: a full CPT pass ties it up overnight.  Fine for a solo
+  project, worth knowing before you start.
+
+### Revised recommendation
+
+1. **Fix orchat's endpoint override + local serving** (small; unblocks everything).
+2. **Option D** verifier loop now (ships immediately, generates data).
+3. **Option A** -- MLX LoRA SFT on a 7-8B coder base, locally, iterating against
+   the regression.  This is now the cheapest experiment we can run, full stop.
+4. **Option B** -- MLX continued-pretraining on `mnt/sys`, then re-run A.  The
+   durable fix, now affordable on the laptop.
+5. Keep the DeepSeek-v4.1-flash path as the quality baseline in the regression,
+   so "local 8B + CPT + SFT" is judged against the big model on the same scale.
+
 ## Platform / plumbing
 
-* **Training host:** we have no local GPU (Intel Arc iGPU, 30 GB RAM).  Rent —
-  Together/Fireworks/Predibase hosted LoRA is ~$0.48/M tokens trained (Qwen3.5
-  9B ≈ $6 a run); or rent a single H100 (~$2–4/hr) and run Unsloth.
-* **Serving the result:** OpenRouter **Private Endpoints** route a fine-tuned /
-  dedicated deployment through the same API, so orchat needs *zero* changes —
-  just `OPENROUTER_MODEL=<our-endpoint>`, and the regression scores it the same
-  way.
-* **Eval:** the harness is already there.  Every option above is judged by the
-  same `make regress` aggregate (red flags and missed idioms), so we can compare
-  prompt-fix vs SFT vs CPT vs DPO on one scale.
+* **Training + serving host:** the **MacBook Pro M4 / 24 GB** does both, locally
+  and free (see the section above).  The Linux box that runs the guest has no
+  GPU (Intel Arc iGPU), so it remains the *guest* and the *eval* side only.
+* **orchat -> local model:** needs a one-line endpoint override
+  (`ORCHAT_API_BASE`, defaulting to OpenRouter) so it can talk to
+  `mlx_lm.server` at `http://127.0.0.1:8080/v1`.  Bundle with gofun#3.
+* **If we ever outgrow 24 GB:** hosted LoRA (~$0.48/M tokens trained) or a
+  rented H100 + Unsloth; serve via OpenRouter Private Endpoints.  Not needed yet.
+* **Eval:** the harness is already there.  Every option is judged by the same
+  `make regress` aggregate (red flags and missed idioms), so prompt-fix vs SFT
+  vs CPT vs DPO -- and local 8B vs DeepSeek-flash -- are compared on one scale.
 
 ## Recommendation
 
-1. **Now:** Option D (verifier loop) + the prompt work (#5/#6).  No GPU, ships
-   immediately, and it doubles as the data generator.
-2. **Next:** Option A (SFT on ~1k scorer-filtered pairs).  Days and tens of
-   dollars; the single best behaviour-per-dollar step, and it slots behind
-   OpenRouter Private Endpoints with no orchat change.
-3. **If A plateaus on the conflict cases:** Option B (CPT on the 9front tree)
-   then re-run A.  This is the durable fix — it moves the prior.
-4. **Option C** as a cheap finisher if SFT leaves a bashy residue.
+1. **orchat endpoint override** (small; unblocks local models and Private
+   Endpoints).  Bundle with gofun#3.
+2. **Option D** verifier loop now -- ships immediately, no training, and it is
+   the data generator for A-C.
+3. **Option A** -- MLX LoRA SFT on a 7-8B base, **locally on the M4**.  Cheapest
+   experiment available; retrain + rescore in an afternoon.
+4. **Option B** -- MLX continued-pretraining on `mnt/sys`, then re-run A.  The
+   durable fix; overnight on the laptop, not a rented cluster.
+5. **Option C** as a finisher if SFT leaves a bashy residue.
+6. Keep DeepSeek-v4.1-flash as the quality baseline in the regression.
 
 The point of the doc: if we want the model to *know* Plan 9 rather than be
-lectured about it each turn, we have to move the weights.  We can afford to.
+lectured about it each turn, we have to move the weights -- and with a 24 GB
+Mac we can now do that on the machine on the desk, for nothing.
