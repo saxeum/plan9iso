@@ -8,24 +8,18 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
+	"io"
 	"os"
 
 	"plan9iso/tools9/posixrc"
 )
 
 func main() {
-	args := os.Args[1:]
-	var input string
-	if len(args) > 0 {
-		input = joinArgs(args)
-	} else {
-		s := bufio.NewScanner(os.Stdin)
-		s.Buffer(make([]byte, 0, 1<<20), 1<<20)
-		if s.Scan() {
-			input = s.Text()
-		}
+	input, err := readInput(os.Args[1:], os.Stdin)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "read stdin:", err)
+		os.Exit(1)
 	}
 	out, err := posixrc.Translate(input)
 	if err != nil {
@@ -56,4 +50,20 @@ func asRefusal(err error, target **posixrc.Refusal) bool {
 		return true
 	}
 	return false
+}
+
+// readInput returns the text to translate: the joined argv if any were given,
+// otherwise ALL of stdin.  Reading stdin whole matters: a script piped in must
+// be translated as one multi-statement file, not truncated to its first line
+// (which would silently drop every statement after the first -- the failure
+// mode this tool exists to avoid).
+func readInput(args []string, stdin io.Reader) (string, error) {
+	if len(args) > 0 {
+		return joinArgs(args), nil
+	}
+	b, err := io.ReadAll(stdin)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
 }
