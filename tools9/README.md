@@ -188,6 +188,19 @@ not.
 Add a case by dropping a `.case` file in `regress/cases/`; the runner and Make
 targets pick it up automatically.
 
+## Serving a local (or fine-tuned) model
+
+The guest reaches the host at `10.0.2.2`, and `orchat` honours `ORCHAT_API_BASE`
+(gofun front), so a model served anywhere the tunnel reaches can be scored by the
+same `make regress`.  For on-device training see `docs/training-options.md`.
+
+    tools9/train/serve-mlx.sh                  # base MLX model on the Mac
+    tools9/train/serve-mlx.sh --adapter ~/...  # a fine-tuned adapter
+
+It starts `mlx_lm.server` on the Mac (ssh host `mac`), opens a tunnel to the
+host, and prints the `ORCHAT_API_BASE` for the guest.  Verified end to end: a
+guest `orchat` turn answered by a model served on the Mac in ~2s.
+
 ## Keeping plan9iso and gofun in sync
 
 `orchat` lives in **saxeum/gofun**; plan9iso does not vendor it.  It pins one
