@@ -78,3 +78,11 @@ echo ~
 echo ~/x
 echo "x $(echo one two) y"
 echo "$(echo fixed)"
+echo "$x" end
+echo "$*"
+echo "$@"
+echo x$@y
+printf "[%s]" $(echo a b)
+printf "[%s]" "$(echo a b)"
+:
+: > log
