@@ -195,3 +195,106 @@ if(grep -s 'count=3' /tmp/07_verify_or_fix.session.out)
 if not
 	echo MISSING^' 07_verify_or_fix count=3'
 
+# ---- program: 08_accumulate ----
+echo '=== 08_accumulate ==='
+{
+	mkdir -p /tmp/pr08
+	echo 0 >/tmp/pr08/n.txt
+	awk '{print $1+3}' /tmp/pr08/n.txt >/tmp/pr08/t
+	mv /tmp/pr08/t /tmp/pr08/n.txt
+	n=`{cat /tmp/pr08/n.txt}
+	echo 'acc='^$"n
+	n=`{awk '{print $1+2}' /tmp/pr08/n.txt}
+	echo $"n >/tmp/pr08/n.txt
+	echo 'acc2='^$"n
+	sort /tmp/pr08/n.txt | grep -c 5 >/tmp/pr08/seen.txt
+	seen=`{cat /tmp/pr08/seen.txt}
+	echo 'seen='^$"seen
+	grep -c 5 /tmp/pr08/n.txt | cat >/tmp/pr08/check.txt
+	echo 'acc3='^$"n
+} > /tmp/08_accumulate.session.out
+cat /tmp/08_accumulate.session.out
+if(grep -s 'acc=3' /tmp/08_accumulate.session.out)
+	echo OK^' 08_accumulate acc=3'
+if not
+	echo MISSING^' 08_accumulate acc=3'
+if(grep -s 'acc2=5' /tmp/08_accumulate.session.out)
+	echo OK^' 08_accumulate acc2=5'
+if not
+	echo MISSING^' 08_accumulate acc2=5'
+if(grep -s 'seen=1' /tmp/08_accumulate.session.out)
+	echo OK^' 08_accumulate seen=1'
+if not
+	echo MISSING^' 08_accumulate seen=1'
+if(grep -s 'acc3=5' /tmp/08_accumulate.session.out)
+	echo OK^' 08_accumulate acc3=5'
+if not
+	echo MISSING^' 08_accumulate acc3=5'
+
+# ---- program: 09_cwd_scope ----
+echo '=== 09_cwd_scope ==='
+{
+	pp=`{pwd}
+	mkdir -p /tmp/pr09/sub
+	cd /tmp/pr09/sub
+	echo alpha >rel.txt
+	sz=`{wc -c <rel.txt}
+	echo 'wrote rel.txt size='^$"sz
+	leak=`{cd /tmp;pwd}
+	echo 'leak='^$"leak
+	pwd | grep -c /tmp/pr09/sub >/tmp/pr09/stay.txt
+	cd /tmp/pr09
+	cat sub/rel.txt
+	stay=`{cat /tmp/pr09/stay.txt}
+	echo 'stay='^$"stay
+} > /tmp/09_cwd_scope.session.out
+cat /tmp/09_cwd_scope.session.out
+if(grep -s 'wrote rel.txt size=6' /tmp/09_cwd_scope.session.out)
+	echo OK^' 09_cwd_scope wrote rel.txt size=6'
+if not
+	echo MISSING^' 09_cwd_scope wrote rel.txt size=6'
+if(grep -s 'leak=/tmp' /tmp/09_cwd_scope.session.out)
+	echo OK^' 09_cwd_scope leak=/tmp'
+if not
+	echo MISSING^' 09_cwd_scope leak=/tmp'
+if(grep -s 'alpha' /tmp/09_cwd_scope.session.out)
+	echo OK^' 09_cwd_scope alpha'
+if not
+	echo MISSING^' 09_cwd_scope alpha'
+if(grep -s 'stay=1' /tmp/09_cwd_scope.session.out)
+	echo OK^' 09_cwd_scope stay=1'
+if not
+	echo MISSING^' 09_cwd_scope stay=1'
+
+# ---- program: 10_status_chain ----
+echo '=== 10_status_chain ==='
+{
+	mkdir -p /tmp/pr10
+	echo 'hello world' >/tmp/pr10/in.txt
+	grep hello /tmp/pr10/in.txt >/tmp/pr10/hit.txt && echo found >/tmp/pr10/v1.txt || echo missing >/tmp/pr10/v1.txt
+	cat /tmp/pr10/v1.txt
+	grep zzz /tmp/pr10/in.txt >/tmp/pr10/miss.txt && echo hit >/tmp/pr10/v2.txt || echo no-hit >/tmp/pr10/v2.txt
+	cat /tmp/pr10/v2.txt
+	st=$status
+	echo 'raw-status=['^$"st^]
+	grep -c zzz /tmp/pr10/in.txt >/tmp/pr10/n.txt || echo 0 >/tmp/pr10/n.txt
+	n=`{cat /tmp/pr10/n.txt}
+	echo 'miss-count='^$"n
+	grep zzz /tmp/pr10/in.txt >/tmp/pr10/m2.txt
+	fst=$status
+	echo 'fail-status=['^$"fst^]
+} > /tmp/10_status_chain.session.out
+cat /tmp/10_status_chain.session.out
+if(grep -s 'found' /tmp/10_status_chain.session.out)
+	echo OK^' 10_status_chain found'
+if not
+	echo MISSING^' 10_status_chain found'
+if(grep -s 'no-hit' /tmp/10_status_chain.session.out)
+	echo OK^' 10_status_chain no-hit'
+if not
+	echo MISSING^' 10_status_chain no-hit'
+if(grep -s 'miss-count=0' /tmp/10_status_chain.session.out)
+	echo OK^' 10_status_chain miss-count=0'
+if not
+	echo MISSING^' 10_status_chain miss-count=0'
+

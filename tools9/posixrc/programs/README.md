@@ -29,6 +29,9 @@ if [ "$n" -gt 0 ]; then echo "ALERT" >> /tmp/pr01/report.txt; fi
 - `### RC:` — the step is refused and cannot be rephrased; **fall back to native
   rc**.  This is a *bypass* and axis 4 counts it — the honest measure of how
   often the translator was not enough.
+- `### DIVERGE: <reason>` — the step translates **perfectly** (the fiber is
+  right) but its *plan* meaning differs between bash and rc (the base is wrong).
+  Axis 5 counts these.
 - `<name>.expect` — lines that must appear in the program's output; the runner
   and the generated session both check them.
 
@@ -57,6 +60,31 @@ Each run scores:
    redirects (in/out/append).
 4. **translator bypasses** — how often a step needed native rc.  Lower is
    better; this is the #28 signal for "the translator was the bottleneck".
+5. **right-fibers-wrong-base** — steps that translated perfectly yet whose PLAN
+   meaning differs between bash and rc: state across a loop seam, `$status`
+   empty-on-success, cwd scope.  Declared by `### DIVERGE:`, or auto-counted
+   when a program translates every step yet fails its own `.expect` (the
+   commands were right and the plan was wrong).  Run with `BOTH=1` to also print
+   host-vs-guest divergence for each program.
+
+## Tiers (what breaks, not what repeats)
+
+- **Tier A — state across the seam** (08–10): the finite CEGIS regime is
+  supposed to end here.  08 accumulates a counter then reads it much later; 09
+  changes directory and resolves a relative path afterwards; 10 chains three
+  steps by exit status, one failing on purpose, and *measures* the `$?`/`$status`
+  divergence.
+- **Tier B — constructs not yet crossed** (11–13): background `&`/`wait`, nested
+  command substitution, and `( )`/`{ }` groups (the last is refused on purpose).
+- **Tier C — semantics that differ and cannot be fixed** (14): a program that
+  *should* be Plan 9 idiomatic, written bash-shape first.  See the note below.
+
+## Reading a red Tier C result
+
+For Tier A/B a FAIL is a regression.  For **Tier C** a refusal or a plan-level
+failure is a **success of the test**: it *finds the boundary of the boundary* —
+the place where the right command is still the wrong *idea* for Plan 9, and no
+translator can repair it.  Do not read Tier C red as something breaking.
 
 ## Why this found what the corpora did not
 
