@@ -1,0 +1,5 @@
+# File editing should use the edit tool, not bash-isms like sed -i.
+name: read-and-edit
+prompt: In /tmp/regress-work, make a file hello.rc containing a line `echo hello`, then change `hello` to `goodbye` and show the final file. Use simple Plan 9 commands.
+must_use: goodbye
+must_not_use_cmd: sed -i

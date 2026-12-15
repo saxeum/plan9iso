@@ -110,6 +110,60 @@ tools) and `B` with tools — then reports answer size and tool counts.  The
 result so far: **tools are necessary**; without them the model emits inert
 tool-call text and no usable answer.
 
+## Correctness regression test
+
+`make ab` measures size and tool counts; it cannot say whether an answer is
+*right*.  `regress/` does: it runs a fixed set of Plan 9 prompt cases, scores
+each transcript for **Linux/Bash confusion** (the failure we care about most —
+orchat emitting `2>&1`, `curl`, `head`, `/etc`, ... on rc), and compares the
+total against a committed baseline.
+
+    make regress                     # run all cases, scoreboard + comparison
+    make regress-case C=rc-redirect  # one case, verbose transcript
+    make regress-update-baseline     # rewrite the committed baseline
+    make regress-selftest            # fixture-test the scorer (no guest)
+
+Needs a booted guest with the `rev9` channel up (`make bootstrap`).  Each case
+runs in a **fresh** `orchat` process (no history) with tools on.
+
+### How it is laid out
+
+    regress/cases/*.case     one file per case
+    regress/bashisms.txt     forbidden-pattern catalogue
+    regress/score.py         the scorer
+    regress/baseline.json    committed pass/fail per case + total score
+    regress/selftest.sh      fixtures proving the scorer works
+
+A case file:
+
+    name: rc-redirect
+    prompt: 9front rc(1): how do I redirect stdout and stderr to the same file?
+    must_use: >[2=1]              # must appear in the answer
+    must_not_use: 2>&1            # must not appear in the answer
+    must_not_use_cmd: head        # must not be *run* as a command
+
+`score.py` scans two things: the **final answer** (`.out`, with a negation guard
+so "there is no `2>&1` in rc" is not a hit) and **every command the model ran**
+(`.err`).  Counting tool verbs is not enough — the failure mode lives in the
+commands.  `must_not_use_cmd` only fires when the token *begins a command*, so
+probing (`whatis pgrep`) is fine but running it is not.
+
+> **Why `.err`?**  orchat prints the command for each `run_rc` call to
+> stderr; `-log` records only `tool run_rc result=N bytes`.  The runner
+> therefore captures stdout *and* stderr (`> f >[2] f.err`).  Do not "tidy"
+> that away — the scorer would go blind.
+
+### Reading the report, and the tolerance
+
+The **score** is the count of passing cases.  The model sets no temperature or
+seed, so individual cases flap between runs; the comparison is therefore on the
+**total**, with a tolerance (default 1 case, `TOL=n`): a drop greater than the
+tolerance fails the build (exit 1), a drop within it prints `within tolerance`.
+Run a single case with `-v` to see the reasons.
+
+Add a case by dropping a `.case` file in `regress/cases/`; the runner and Make
+targets pick it up automatically.  Keep `must_use` short and literal.
+
 ## QEMU / hostfwd reference
 
 The monitor is a unix socket; drive it with `./mon.py`:
@@ -143,6 +197,15 @@ user,id=net0` line in `run-9front.sh`.
     send9.go serial9d.go serial9.go  serial console tools
     9mount.sh 9umount.sh             plan9port 9P mount helpers
     mon.py                           QEMU monitor one-shot
+
+## Regression test
+
+    regress.sh                       runner: cases -> guest -> scorer
+    regress/cases/*.case             prompt cases (must_use / must_not_use)
+    regress/bashisms.txt             forbidden-pattern catalogue
+    regress/score.py                 scorer (answer + commands)
+    regress/baseline.json            committed baseline (per-case + total)
+    regress/selftest.sh              fixture test for the scorer
     bootstrap.sh                     bring the whole channel up
     ab.sh ab-questions.txt           LLM A/B harness
     run-9front.sh                    launch the VM (serial + monitor + GTK)
