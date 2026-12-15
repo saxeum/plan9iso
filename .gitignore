@@ -12,15 +12,31 @@
 /tools9/serial9d
 /tools9/n9p
 
-# --- fetched build inputs (large; see fonts/README.md, fonts/install-go.rc) ---
-/fonts/*.ttf
-/fonts/go*.tar.gz
-/fonts/ttffs.tar.gz
-
-# --- fetched, not vendored: orchat source from saxeum/gofun ---
-# plan9iso does not vendor orchat; tools9/fetch-gofun.sh fetches the revision
-# pinned in GOFUN_REV and drops it here so :8099 can serve it to the guest.
-/fonts/orchat.go
+# --- fonts/ is the :8099 staging root -----------------------------------------
+# fonts/ doubles as SRVROOT: the guest `hget`s authored/translated rc, prompts,
+# tier programs and binaries from here (see tools9).  At run time the harnesses
+# (author/run_*, returnchan.sh, programs, e2e/integration) drop files here under
+# names they choose -- staging, not source, including the large fetched inputs
+# (*.ttf, go*.tar.gz, orchat.go).  Ignore the whole tree and re-admit the tracked
+# source explicitly, so a stray run leaves no untracked mess in any checkout.
+# gitignore never untracks; the re-admits below only keep existing sources hittable.
+/fonts/*
+!/fonts/README.md
+!/fonts/build-ttffs.rc
+!/fonts/fix-oncurve-font.py
+!/fonts/fontdemo.rc
+!/fonts/install-go.rc
+!/fonts/open.rc
+!/fonts/profile-font-setup.rc
+!/fonts/setup-fonts.rc
+# ttfs/ sources (the C true-type server): re-admit the dir, then its files.
+!/fonts/ttfs/
+/fonts/ttfs/*
+!/fonts/ttfs/LICENSE
+!/fonts/ttfs/README.md
+!/fonts/ttfs/mkfile
+!/fonts/ttfs/stb_truetype.h
+!/fonts/ttfs/ttffs.c
 
 # --- scratch / local logs ---
 /serial.log
