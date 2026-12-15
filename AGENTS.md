@@ -4,6 +4,84 @@ This repo drives a **9front (Plan 9) guest VM** from this Linux host.  Read
 [`tools9/README.md`](tools9/README.md) for the mechanics (channels, rc gotchas,
 the inherited-pipe hang).  What follows is how to *work* here.
 
+## The project goal
+
+Make a frontier LLM useful on an **idiomatic 9front/rc system without teaching it
+Plan 9**.  The model's native competence is POSIX/bash; Plan 9 is a low-resource
+target whose idioms (`/net`, `/proc/N/status`, `$apid`, `>[2=1]`) it knows only
+thinly, and where its bash prior actively interferes.  Instead of moving the
+weights (#17, closed), we **keep the model in its dense regime and cross into
+the target deterministically**, letting an oracle decide correctness.
+
+### The architecture, in three layers
+
+    problem (Plan 9)                      the model never speaks the target
+        │
+        ▼   the model is a front-end for an arbitrary source language L
+      bash  ── dense IR ──  the model is fluent here; it does NOT write rc
+        │
+        ▼   D  (posixrc)  ── the deterministic boundary: IR -> rc | refuse
+      rc    ── the target DSL ──  D is the ONLY writer of rc
+        │
+        ▼   applied on the guest
+     output (rc) ──▶ the how/why is framed back in source coordinates
+        │
+        ▼   the goal oracle decides: did the task succeed?  (never the model)
+
+- **fiber** — how a command is *written*.  D translates bash→rc and refuses what
+  rc cannot express.  Sound by construction; the coverage map is its checkable
+  boundary.
+- **base** — *which plan* to run.  No translator carries this: a bash-shaped plan
+  can translate perfectly and be wrong on Plan 9 (`/proc/self`; `$HOSTNAME` vs
+  `/dev/sysname`).  The base is **declared** in runbooks, not synthesised.
+- **oracle** — the only adjudicator.  Differential where bash and rc are
+  meta-similar; a goal predicate where they are not.  **Translation proposes;
+  the oracle decides.**
+
+### The one law
+
+The model is reliable where the data is dense **or** the output is verified, and
+plausibly-wrong where neither holds.  We do not fix the weakness; we **shrink
+the surface it applies to** — dense-side generation, a verified crossing, and a
+curated artifact where the base cannot be inferred.  Hallucination is reduced by
+three levers: verifier × rewardable abstention (D's refusal is a *signal*, not an
+error) × regime shift (the model writes bash, never rc).  See
+`docs/posix-rc/RELATED-WORK.md` for the prior art and what is (not) claimed.
+
+### Finish line
+
+The **kill-switch demo**: a bash-thinking agent, given a task in English, drives
+an idiomatic Plan 9 system to a **verified goal** — baseness either covered by a
+curated runbook or honestly refused — scored by the oracle on the guest.  That
+is #28 (the translator in orchat's loop) unblocked by #30 (the runbook library,
+the base layer).
+
+### The work, in order
+
+1. **The base layer (#30)** — the runbook library.  A shared skeleton (task +
+   success predicate + oracle kind) with native per-OS bindings; a dispatcher
+   `D0` (task→binding, **exit 4**) over the translator `D1` (exit 3).  This is
+   the missing half, and it is *proven* missing: the `hostname` control does not
+   converge by translation (5 turns FAIL / 4 turns REFUSED).
+2. **Close the fiber formally** — the coverage map's exit criterion: every
+   `mvdan/sh` node type **mapped-or-refused with a witness**, so "fiber done" is
+   falsifiable, not a matter of taste.
+3. **The real loop (#28)** — wire #30's dispatch into orchat's loop: select the
+   task, `D0` dispatches, bindings run, the oracle decides.  (`author/returnchan`
+   is the prototype.)
+
+### The honest limits
+
+- **Verification is the moat, and it is the cost.**  Runbook generation is
+  bounded by what you can verify — differential only where the two systems are
+  meta-similar, and a *goal* predicate (often manual or VM-only, e.g. a
+  destructive `format disk`) where they are not.  Tier-3 runbooks are
+  human-authored; that is a real cost, not a detail.
+- **Universality is a trap, not a lever.**  Because both systems are general, a
+  substrate can *approximate* an effect it cannot express (`bind` → `mount
+  --bind`: valid rc, wrong on 9front).  Universality buys plausible corruption;
+  the boundary must **refuse**, not approximate.
+
 ## The orchestration model
 
 There is one **orchestrator** agent: the phlaude agent on this host, in the
@@ -20,7 +98,7 @@ running **inside the 9front guest**.
 The orchestrator **talks to Plan 9 and controls the workers**; it is the only
 thing that touches the guest channel.  The workers **do the work on Plan 9**.
 
-### The goal: push work down to the guest
+### The orchestration rule: push work down to the guest
 
 **Minimise the orchestrator; maximise the workers.**  Any task that is actually
 *about Plan 9* — reading or editing guest files, running rc, building orchat,
